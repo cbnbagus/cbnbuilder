@@ -5,8 +5,12 @@ import type { BackgroundMode, Block, ThemeName } from "@/lib/types";
 
 /* ---------- Tipe props tiap blok ---------- */
 type Align = "left" | "center" | "right";
-type HeadingProps = { text: string; size: "s" | "m" | "l"; align: Align };
-type TextProps = { text: string; size: "s" | "m" | "l"; align: Align };
+type FontKey = "sans" | "poppins" | "montserrat" | "playfair" | "merriweather" | "lora";
+type Weight = "normal" | "semi" | "bold";
+type TextColor = "default" | "aksen" | "abu" | "putih";
+type Typo = { font: FontKey; size: number | "s" | "m" | "l"; weight: Weight; color: TextColor; align: Align; italic: "ya" | "tidak" };
+type HeadingProps = { text: string } & Typo;
+type TextProps = { text: string } & Typo;
 type ImageProps = { src: string; alt: string; width: "full" | "medium" | "small"; rounded: "ya" | "tidak" };
 type VideoProps = { url: string };
 type DividerProps = { spacing: number };
@@ -20,6 +24,9 @@ export type RootProps = {
   showLogo: "ya" | "tidak";
   waNumber: string;
   domains: string;
+  width: "hp" | "lebar";
+  gap: number;
+  padding: number;
 };
 
 type Components = {
@@ -44,18 +51,69 @@ const alignField = {
     { label: "Kanan", value: "right" },
   ],
 };
-const sizeField = {
-  type: "radio" as const,
-  label: "Ukuran",
-  options: [
-    { label: "Kecil", value: "s" },
-    { label: "Sedang", value: "m" },
-    { label: "Besar", value: "l" },
-  ],
+/* ---------- Tipografi ---------- */
+export const FONTS: Record<FontKey, { label: string; css: string }> = {
+  sans: { label: "Sistem (bawaan)", css: "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" },
+  poppins: { label: "Poppins", css: "'Poppins', sans-serif" },
+  montserrat: { label: "Montserrat", css: "'Montserrat', sans-serif" },
+  playfair: { label: "Playfair Display (serif)", css: "'Playfair Display', Georgia, serif" },
+  merriweather: { label: "Merriweather (serif)", css: "'Merriweather', Georgia, serif" },
+  lora: { label: "Lora (serif)", css: "'Lora', Georgia, serif" },
 };
+const GOOGLE_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,600;0,700;1,400&family=Montserrat:ital,wght@0,400;0,600;0,700;1,400" +
+  "&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400" +
+  "&family=Lora:ital,wght@0,400;0,600;0,700;1,400&display=swap";
+const WEIGHT = { normal: 400, semi: 600, bold: 700 };
+const COLOR: Record<TextColor, string> = { default: "#14213D", aksen: "var(--c-text)", abu: "#4B5567", putih: "#FFFFFF" };
+const LEGACY_SIZE = { heading: { s: 24, m: 32, l: 40 }, text: { s: 14, m: 16, l: 19 } };
 
-const HEADING_SIZE = { s: 24, m: 32, l: 40 };
-const TEXT_SIZE = { s: 14, m: 16, l: 19 };
+function typoFields(defaultSizeLabel: string) {
+  return {
+    font: {
+      type: "select" as const,
+      label: "Font",
+      options: (Object.keys(FONTS) as FontKey[]).map((k) => ({ label: FONTS[k].label, value: k })),
+    },
+    size: { type: "number" as const, label: `Ukuran huruf (px) ${defaultSizeLabel}`, min: 10, max: 96, step: 1 },
+    weight: {
+      type: "radio" as const,
+      label: "Ketebalan",
+      options: [
+        { label: "Normal", value: "normal" },
+        { label: "Agak tebal", value: "semi" },
+        { label: "Tebal", value: "bold" },
+      ],
+    },
+    italic: { type: "radio" as const, label: "Miring", options: [{ label: "Tidak", value: "tidak" }, { label: "Ya", value: "ya" }] },
+    color: {
+      type: "select" as const,
+      label: "Warna teks",
+      options: [
+        { label: "Gelap (bawaan)", value: "default" },
+        { label: "Warna tema", value: "aksen" },
+        { label: "Abu-abu", value: "abu" },
+        { label: "Putih", value: "putih" },
+      ],
+    },
+    align: alignField,
+  };
+}
+
+function typoStyle(p: Typo, kind: "heading" | "text"): CSSProperties {
+  const px = typeof p.size === "number" ? p.size : LEGACY_SIZE[kind][p.size] ?? (kind === "heading" ? 32 : 16);
+  return {
+    margin: 0,
+    fontFamily: FONTS[p.font]?.css ?? FONTS.sans.css,
+    fontSize: px,
+    fontWeight: WEIGHT[p.weight] ?? (kind === "heading" ? 700 : 400),
+    fontStyle: p.italic === "ya" ? "italic" : "normal",
+    color: COLOR[p.color] ?? COLOR.default,
+    textAlign: p.align ?? "center",
+    lineHeight: kind === "heading" ? 1.2 : 1.6,
+    whiteSpace: "pre-line",
+  };
+}
 const justify = (a: Align) => (a === "left" ? "flex-start" : a === "right" ? "flex-end" : "center");
 
 export function youtubeEmbed(url: string): string | null {
@@ -93,26 +151,45 @@ export const baseConfig: Config<Components, RootProps> = {
           { label: "Tidak", value: "tidak" },
         ],
       },
+      width: {
+        type: "radio",
+        label: "Lebar halaman",
+        options: [
+          { label: "Seperti HP (480 px)", value: "hp" },
+          { label: "Lebar (720 px)", value: "lebar" },
+        ],
+      },
+      padding: { type: "number", label: "Jarak tepi kiri/kanan (px)", min: 8, max: 64 },
+      gap: { type: "number", label: "Jarak antar blok (px)", min: 0, max: 64 },
       waNumber: { type: "text", label: "Nomor WhatsApp tim (62…)" },
       domains: { type: "text", label: "Domain campaign (pisahkan koma)" },
     },
-    defaultProps: { title: "", theme: "biru", background: "putih", showLogo: "ya", waNumber: "", domains: "" },
-    render: ({ children, theme, background, showLogo }: RootProps & { children: ReactNode }) => {
+    defaultProps: { title: "", theme: "biru", background: "putih", showLogo: "ya", waNumber: "", domains: "", width: "hp", gap: 20, padding: 20 },
+    render: ({ children, theme, background, showLogo, width, gap, padding }: RootProps & { children: ReactNode }) => {
       const t = THEMES[theme] ?? THEMES.biru;
-      const vars = {
+      const maxW = width === "lebar" ? 720 : 480;
+      // Di layar lebar: halaman tampil sebagai kolom selebar HP di tengah, latar luar netral.
+      const outer: CSSProperties = { minHeight: "100vh", width: "100%", background: "#E9ECF1", display: "flex", justifyContent: "center" };
+      const page = {
         "--c-primary": t.primary,
         "--c-dark": t.dark,
         "--c-text": t.text,
         "--c-panel": t.panel,
         background: pageBackground(theme, background),
-        minHeight: "100vh",
         width: "100%",
+        maxWidth: maxW,
+        minHeight: "100vh",
+        boxShadow: "0 0 0 1px rgba(20,33,61,0.06), 0 12px 40px rgba(20,33,61,0.10)",
         color: "#14213D",
         fontFamily: "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
       } as CSSProperties;
+      const pad = typeof padding === "number" ? padding : 20;
       return (
-        <div style={vars}>
-          <div style={{ maxWidth: 640, margin: "0 auto", padding: "28px 20px 48px", display: "flex", flexDirection: "column", gap: 20 }}>
+        <div style={outer}>
+        <div style={page}>
+          {/* React memindahkan stylesheet ini ke <head>; font hanya diunduh bila dipakai. */}
+          <link rel="stylesheet" href={GOOGLE_FONTS_URL} precedence="default" />
+          <div style={{ padding: `28px ${pad}px 48px`, display: "flex", flexDirection: "column", gap: typeof gap === "number" ? gap : 20 }}>
             {showLogo !== "tidak" && (
               <div
                 aria-label="CBN"
@@ -125,6 +202,7 @@ export const baseConfig: Config<Components, RootProps> = {
             {children}
           </div>
         </div>
+        </div>
       );
     },
   },
@@ -134,23 +212,15 @@ export const baseConfig: Config<Components, RootProps> = {
   components: {
     Judul: {
       label: "Judul",
-      fields: { text: { type: "textarea", label: "Teks" }, size: sizeField, align: alignField },
-      defaultProps: { text: "Judul halaman", size: "m", align: "center" },
-      render: ({ text, size, align }) => (
-        <h1 style={{ margin: 0, fontSize: HEADING_SIZE[size] ?? 32, lineHeight: 1.2, fontWeight: 700, textAlign: align, whiteSpace: "pre-line" }}>
-          {text}
-        </h1>
-      ),
+      fields: { text: { type: "textarea", label: "Teks (bisa juga diketik langsung di pratinjau)", contentEditable: true }, ...typoFields("· bawaan 32") },
+      defaultProps: { text: "Judul halaman", font: "sans", size: 32, weight: "bold", italic: "tidak", color: "default", align: "center" },
+      render: ({ text, ...p }) => <h1 style={typoStyle(p, "heading")}>{text}</h1>,
     },
     Teks: {
       label: "Teks",
-      fields: { text: { type: "textarea", label: "Teks" }, size: sizeField, align: alignField },
-      defaultProps: { text: "Tulis paragraf di sini.", size: "m", align: "center" },
-      render: ({ text, size, align }) => (
-        <p style={{ margin: 0, fontSize: TEXT_SIZE[size] ?? 16, lineHeight: 1.6, textAlign: align, color: "#2B3548", whiteSpace: "pre-line" }}>
-          {text}
-        </p>
-      ),
+      fields: { text: { type: "textarea", label: "Teks (bisa juga diketik langsung di pratinjau)", contentEditable: true }, ...typoFields("· bawaan 16") },
+      defaultProps: { text: "Tulis paragraf di sini.", font: "sans", size: 16, weight: "normal", italic: "tidak", color: "abu", align: "center" },
+      render: ({ text, ...p }) => <p style={typoStyle(p, "text")}>{text}</p>,
     },
     Gambar: {
       label: "Gambar",
@@ -252,8 +322,8 @@ export function initialData(page: { title: string; theme?: ThemeName; background
   const id = (t: string) => `${t}-${++n}`;
   const content: PageData["content"] = [];
   for (const b of page.blocks ?? []) {
-    if (b.type === "heading") content.push({ type: "Judul", props: { id: id("Judul"), text: b.text, size: "m", align: "center" } });
-    if (b.type === "text") content.push({ type: "Teks", props: { id: id("Teks"), text: b.text, size: "m", align: "center" } });
+    if (b.type === "heading") content.push({ type: "Judul", props: { id: id("Judul"), text: b.text, font: "sans", size: 32, weight: "bold", italic: "tidak", color: "default", align: "center" } });
+    if (b.type === "text") content.push({ type: "Teks", props: { id: id("Teks"), text: b.text, font: "sans", size: 16, weight: "normal", italic: "tidak", color: "abu", align: "center" } });
     if (b.type === "image") content.push({ type: "Gambar", props: { id: id("Gambar"), src: b.src, alt: b.alt, width: "full", rounded: "ya" } });
     if (b.type === "video") content.push({ type: "Video", props: { id: id("Video"), url: b.url } });
     if (b.type === "divider") content.push({ type: "Garis", props: { id: id("Garis"), spacing: 8 } });
@@ -268,6 +338,9 @@ export function initialData(page: { title: string; theme?: ThemeName; background
         showLogo: page.showLogo === false ? "tidak" : "ya",
         waNumber: page.waNumber ?? "",
         domains: (page.domains ?? []).join(", "),
+        width: "hp",
+        gap: 20,
+        padding: 20,
       },
     },
     content,
