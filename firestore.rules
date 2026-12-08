@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Staf = email Google yang punya dokumen di /staff/{email}
+    function isStaff() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/staff/$(request.auth.token.email));
+    }
+    function isAdmin() {
+      return isStaff()
+        && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'admin';
+    }
+
+    match /staff/{email} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // Pengunjung tidak pernah menulis langsung: semua lewat API route (Admin SDK).
+    match /{document=**} {
+      allow read, write: if isStaff();
+    }
+  }
+}

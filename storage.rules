@@ -1,0 +1,23 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isStaff() {
+      return request.auth != null && request.auth.token.email != null
+        && firestore.exists(/databases/(default)/documents/staff/$(request.auth.token.email));
+    }
+
+    // Foto/video kesaksian: pengunjung (login Anonymous) hanya boleh mengunggah, tidak boleh membaca.
+    match /testimonies/{pageId}/{file} {
+      allow create: if request.auth != null
+        && request.resource.size < 50 * 1024 * 1024
+        && request.resource.contentType.matches('(image|video)/.*');
+      allow read, delete: if isStaff();
+    }
+
+    // Gambar & video yang dipasang staf di landing page: publik untuk dibaca.
+    match /public/{allPaths=**} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+  }
+}
