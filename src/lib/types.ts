@@ -23,6 +23,8 @@ export type PageDoc = {
   domains: string[];
   waNumber: string;
   blocks: Block[];
+  /** Data editor drag & drop (Puck). Kalau kosong, `blocks` lama yang dipakai. */
+  puck?: unknown;
   createdBy: string;
   createdAt?: unknown;
   updatedAt?: unknown;

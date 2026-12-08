@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db, googleProvider } from "@/lib/firebase-client";
@@ -24,6 +25,8 @@ export const useStaff = () => {
 export default function AdminShell({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [error, setError] = useState<string | null>(null);
+  const pathname = usePathname();
+  const fullScreen = pathname?.endsWith("/edit");
 
   useEffect(
     () =>
@@ -85,6 +88,9 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   }
 
   const { staff } = state;
+  if (fullScreen) {
+    return <StaffContext.Provider value={staff}>{children}</StaffContext.Provider>;
+  }
   return (
     <StaffContext.Provider value={staff}>
       <div className="flex min-h-screen flex-wrap bg-slate-100 text-slate-900">

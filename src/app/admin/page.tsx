@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc,
 } from "firebase/firestore";
+import Link from "next/link";
 import { db } from "@/lib/firebase-client";
 import { useStaff } from "@/components/AdminShell";
 import type { PageDoc, PageType } from "@/lib/types";
@@ -112,14 +113,15 @@ export default function PagesList() {
               <th className="px-3 py-3">Template</th>
               <th className="px-3 py-3">Alamat</th>
               <th className="px-3 py-3">Status</th>
+              <th className="px-3 py-3"><span className="sr-only">Aksi</span></th>
             </tr>
           </thead>
           <tbody>
             {rows === null && (
-              <tr><td colSpan={4} className="px-5 py-6 text-slate-500">Memuat…</td></tr>
+              <tr><td colSpan={5} className="px-5 py-6 text-slate-500">Memuat…</td></tr>
             )}
             {rows?.length === 0 && (
-              <tr><td colSpan={4} className="px-5 py-6 text-slate-500">Belum ada halaman. Buat yang pertama di atas.</td></tr>
+              <tr><td colSpan={5} className="px-5 py-6 text-slate-500">Belum ada halaman. Buat yang pertama di atas.</td></tr>
             )}
             {rows?.map((r) => (
               <tr key={r.id} className="border-t border-slate-100">
@@ -134,12 +136,17 @@ export default function PagesList() {
                     {r.status === "live" ? "Live" : "Draft"} · ubah
                   </button>
                 </td>
+                <td className="px-3 py-3 text-right">
+                  <Link href={`/admin/pages/${r.id}/edit`} className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white">
+                    Edit
+                  </Link>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="text-sm text-slate-500">Editor drag &amp; drop dan dashboard menyusul di tahap berikutnya.</p>
+      <p className="text-sm text-slate-500">Klik Edit untuk menyusun halaman dengan drag &amp; drop. Simpan dengan tombol Publish di editor, lalu ubah status ke Live agar tampil ke publik.</p>
     </div>
   );
 }

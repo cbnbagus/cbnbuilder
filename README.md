@@ -3,7 +3,7 @@
 Website builder untuk landing page campaign CBN (salvation, reshare konten, kesaksian).
 Next.js di Vercel + Firebase (Auth, Firestore, Storage). Tanpa Apps Script.
 
-## Status: Tahap A (fondasi)
+## Status: Tahap B (editor drag & drop)
 
 - Login staf dengan Google di `/admin`, hanya email yang ada di koleksi `staff`
 - Daftar halaman, buat halaman baru (Salvation / Reshare / Kosong), ubah status Draft/Live
@@ -11,7 +11,11 @@ Next.js di Vercel + Firebase (Auth, Firestore, Storage). Tanpa Apps Script.
 - Pencatatan event di `/api/track` (counter harian per sumber traffic)
 - Security rules Firestore & Storage
 
-Tahap berikutnya: editor drag & drop + tema (B), alur salvation & leads (C), dashboard (D), kesaksian & reshare (E).
+- Editor drag & drop (Puck) di `/admin/pages/{id}/edit`: blok Judul, Teks, Gambar (upload ke Storage), Video YouTube, Garis, Tombol, Spasi
+- Pengaturan halaman (klik area kosong / root): palet warna, latar (putih/lembut/gradasi), logo, nomor WA, domain campaign
+- Simpan dengan tombol **Publish** di editor; domain campaign otomatis didaftarkan ke koleksi `domains`
+
+Tahap berikutnya: alur salvation & leads (C), dashboard (D), kesaksian & reshare (E).
 
 ## Menjalankan di komputer
 
