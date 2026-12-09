@@ -5,6 +5,8 @@ export type FlowTexts = {
   religions: string;
   followupQuestion: string;
   followupNote: string;
+  followupYes: string;
+  followupNo: string;
   notyetTitle: string;
   notyetText: string;
   contactTitle: string;
@@ -18,8 +20,10 @@ export const DEFAULT_FLOW: FlowTexts = {
   congrats: "SELAMAT! ANDA TELAH MEMBUAT PILIHAN YANG AKAN MENGUBAH HIDUP ANDA SELAMANYA.",
   religionQuestion: "Apa agama Anda sekarang?",
   religions: "Kristen, Katolik, Islam, Hindu, Buddha, Lainnya",
-  followupQuestion: "Apakah Anda bersedia dihubungi oleh tim kami untuk di-follow up?",
-  followupNote: "Tim kami akan menyapa lewat WhatsApp untuk mendoakan dan menemani langkah pertama Anda.",
+  followupQuestion: 'Apakah kamu bersedia berbagi data agar kami bisa kirimkan ebook "Panduan Bertumbuh dalam Yesus"?',
+  followupNote: "",
+  followupYes: "YA",
+  followupNo: "TIDAK",
   notyetTitle: "Belum siap? Tidak apa-apa",
   notyetText: "Terima kasih sudah membaca sampai sini. Kapan pun Anda ingin bertanya atau didoakan, tim kami siap menemani.",
   contactTitle: "Data untuk follow up",

@@ -138,12 +138,18 @@ export default function FlowController({ pageId, texts, waNumber, pageBg }: {
         )}
 
         {step === "followup" && (
-          <>
-            <h2 style={S.h}>{texts.followupQuestion}</h2>
-            <p style={S.p}>{texts.followupNote}</p>
-            <button type="button" style={S.primary} onClick={() => chooseWilling(true)}>Ya, saya bersedia</button>
-            <button type="button" style={S.secondary} onClick={() => chooseWilling(false)}>Tidak, terima kasih</button>
-          </>
+          <div style={S.card}>
+            <p style={{ ...S.q, fontWeight: 700 }}>{texts.followupQuestion}</p>
+            {texts.followupNote && <p style={S.p}>{texts.followupNote}</p>}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
+              <button type="button" style={{ ...S.primary, borderRadius: 10, letterSpacing: "0.04em" }} onClick={() => chooseWilling(true)}>
+                {texts.followupYes}
+              </button>
+              <button type="button" style={{ ...S.secondary, borderRadius: 10, letterSpacing: "0.04em" }} onClick={() => chooseWilling(false)}>
+                {texts.followupNo}
+              </button>
+            </div>
+          </div>
         )}
 
         {step === "belum" && (
@@ -221,6 +227,10 @@ const S: Record<string, CSSProperties> = {
   link: { ...base, minHeight: 44, border: 0, background: "transparent", color: "var(--c-text)", fontSize: 15 },
   label: { display: "flex", flexDirection: "column", gap: 6, fontSize: 14, fontWeight: 600 },
   input: { height: 48, padding: "0 14px", border: "1px solid #C9D0DB", borderRadius: 10, fontSize: 16, fontFamily: "inherit", background: "#fff" },
+  card: {
+    display: "flex", flexDirection: "column", gap: 18, padding: 22, borderRadius: 14, marginTop: 24,
+    background: "rgba(255,255,255,0.85)", border: "1px solid rgba(20,33,61,0.12)",
+  },
   check: {
     width: 72, height: 72, borderRadius: 999, background: "#E7F6EC", color: "#15803D", fontSize: 36,
     display: "flex", alignItems: "center", justifyContent: "center",
