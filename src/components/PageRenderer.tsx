@@ -9,7 +9,7 @@ export default function PageRenderer({ id, page }: { id: string; page: PageDoc }
   return (
     <>
       <TrackView pageId={id} />
-      <Render config={baseConfig} data={data} fieldTransforms={{ richtext: ({ value }) => <RichHTML value={value} /> }} />
+      <Render config={baseConfig} data={data} metadata={{ pageId: id }} fieldTransforms={{ richtext: ({ value }) => <RichHTML value={value} /> }} />
     </>
   );
 }

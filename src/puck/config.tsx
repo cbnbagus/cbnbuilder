@@ -2,6 +2,9 @@ import type { Config, Data, Slot } from "@puckeditor/core";
 import type { CSSProperties, ReactNode } from "react";
 import { THEMES, pageBackground } from "@/lib/themes";
 import { RICH_CSS, RICH_EXTENSIONS } from "./rich";
+import FlowController from "@/components/FlowController";
+import { DEFAULT_FLOW, withFlowDefaults, type FlowTexts } from "@/lib/flow";
+import { waLink } from "@/lib/wa";
 import type { BackgroundMode, Block, ThemeName } from "@/lib/types";
 
 /* ---------- Tipe props tiap blok ---------- */
@@ -16,7 +19,18 @@ type TextProps = { text: ReactNode } & Typo;
 type ImageProps = { src: string; alt: string; width: "full" | "medium" | "small"; rounded: "ya" | "tidak" };
 type VideoProps = { url: string };
 type DividerProps = { spacing: number };
-type ButtonProps = { label: string; href: string; variant: "solid" | "outline"; align: Align };
+type ButtonAction = "link" | "wa" | "ya" | "belum";
+type ButtonProps = {
+  label: string;
+  action: ButtonAction;
+  href: string;
+  newTab: "ya" | "tidak";
+  waNumber: string;
+  waMessage: string;
+  variant: "solid" | "outline";
+  fullWidth: "ya" | "tidak";
+  align: Align;
+};
 type SpacerProps = { height: number };
 type BoxProps = {
   content: Slot;
@@ -33,6 +47,7 @@ export type RootProps = {
   theme: ThemeName;
   background: BackgroundMode;
   showLogo: "ya" | "tidak";
+  flow: Partial<FlowTexts>;
   waNumber: string;
   domains: string;
   width: "hp" | "lebar";
@@ -175,9 +190,29 @@ export const baseConfig: Config<Components, RootProps> = {
       gap: { type: "number", label: "Jarak antar blok (px)", min: 0, max: 64 },
       waNumber: { type: "text", label: "Nomor WhatsApp tim (62…)" },
       domains: { type: "text", label: "Domain campaign (pisahkan koma)" },
+      flow: {
+        type: "object",
+        label: "Teks alur salvation (setelah tombol YA / BELUM)",
+        objectFields: {
+          congrats: { type: "textarea", label: "Ucapan selamat (setelah YA)" },
+          religionQuestion: { type: "text", label: "Pertanyaan agama" },
+          religions: { type: "text", label: "Pilihan agama (pisahkan koma)" },
+          followupQuestion: { type: "textarea", label: "Pertanyaan bersedia dihubungi" },
+          followupNote: { type: "textarea", label: "Keterangan di bawahnya" },
+          notyetTitle: { type: "text", label: "Judul untuk jawaban BELUM" },
+          notyetText: { type: "textarea", label: "Teks untuk jawaban BELUM" },
+          contactTitle: { type: "text", label: "Judul form nama & WA" },
+          privacyNote: { type: "textarea", label: "Catatan privasi di form" },
+          thanksTitle: { type: "text", label: "Judul terima kasih" },
+          thanksText: { type: "textarea", label: "Teks terima kasih" },
+          waMessage: { type: "textarea", label: "Pesan awal WA untuk “Tanya dulu”" },
+        },
+      },
     },
-    defaultProps: { title: "", theme: "biru", background: "putih", showLogo: "ya", waNumber: "", domains: "", width: "hp", gap: 20, padding: 20 },
-    render: ({ children, theme, background, showLogo, width, gap, padding }: RootProps & { children: ReactNode }) => {
+    defaultProps: { title: "", theme: "biru", background: "putih", showLogo: "ya", waNumber: "", domains: "", width: "hp", gap: 20, padding: 20, flow: DEFAULT_FLOW },
+    render: ({ children, theme, background, showLogo, width, gap, padding, waNumber, flow, puck }: RootProps & {
+      children: ReactNode; puck?: { isEditing?: boolean; metadata?: { pageId?: string } };
+    }) => {
       const t = THEMES[theme] ?? THEMES.biru;
       const maxW = width === "lebar" ? 720 : 480;
       // Di layar lebar: halaman tampil sebagai kolom selebar HP di tengah, latar luar netral.
@@ -218,6 +253,14 @@ export const baseConfig: Config<Components, RootProps> = {
             )}
             {children}
           </div>
+          {!puck?.isEditing && puck?.metadata?.pageId && (
+            <FlowController
+              pageId={puck.metadata.pageId}
+              texts={withFlowDefaults(flow)}
+              waNumber={waNumber ?? ""}
+              pageBg={pageBackground(theme, background) === "#FFFFFF" ? "#FFFFFF" : pageBackground(theme, background)}
+            />
+          )}
         </div>
         </div>
       );
@@ -315,27 +358,57 @@ export const baseConfig: Config<Components, RootProps> = {
       label: "Tombol",
       fields: {
         label: { type: "text", label: "Tulisan tombol" },
-        href: { type: "text", label: "Link (https://… atau https://wa.me/62…)" },
+        action: {
+          type: "select",
+          label: "Tujuan tombol",
+          options: [
+            { label: "Alur salvation: jawaban YA (berdoa terima Yesus)", value: "ya" },
+            { label: "Alur salvation: jawaban BELUM", value: "belum" },
+            { label: "WhatsApp", value: "wa" },
+            { label: "Link / website", value: "link" },
+          ],
+        },
+        href: { type: "text", label: "Link (untuk tujuan Link / website)" },
+        newTab: { type: "radio", label: "Buka di tab baru (Link)", options: [{ label: "Tidak", value: "tidak" }, { label: "Ya", value: "ya" }] },
+        waNumber: { type: "text", label: "Nomor WA (kosong = nomor tim di Pengaturan halaman)" },
+        waMessage: { type: "textarea", label: "Pesan awal WhatsApp" },
         variant: { type: "radio", label: "Gaya", options: [{ label: "Penuh", value: "solid" }, { label: "Garis", value: "outline" }] },
+        fullWidth: { type: "radio", label: "Lebar tombol", options: [{ label: "Pas tulisan", value: "tidak" }, { label: "Selebar halaman", value: "ya" }] },
         align: alignField,
       },
-      defaultProps: { label: "Daftar Sekarang", href: "#", variant: "solid", align: "center" },
-      render: ({ label, href, variant, align }) => (
-        <div style={{ display: "flex", justifyContent: justify(align) }}>
-          <a
-            href={href}
-            style={{
-              display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 48, padding: "0 28px",
-              borderRadius: 999, fontWeight: 600, fontSize: 16, textDecoration: "none",
-              ...(variant === "solid"
-                ? { background: "var(--c-primary)", color: "#fff" }
-                : { border: "2px solid var(--c-text)", color: "var(--c-text)", background: "#fff" }),
-            }}
-          >
-            {label}
-          </a>
-        </div>
-      ),
+      defaultProps: {
+        label: "Ya, saya berdoa terima Yesus", action: "ya", href: "", newTab: "tidak", waNumber: "",
+        waMessage: "Halo, saya ingin bertanya.", variant: "solid", fullWidth: "ya", align: "center",
+      },
+      render: ({ label, action, href, newTab, waNumber, waMessage, variant, fullWidth, align }) => {
+        const act: ButtonAction = action ?? (href ? "link" : "ya"); // tombol lama (sebelum ada pilihan tujuan) = link
+        let url = "#";
+        if (act === "link") url = href || "#";
+        if (act === "wa" && waNumber) url = waLink(waNumber, waMessage);
+        const external = act === "wa" || (act === "link" && newTab === "ya");
+        return (
+          <div style={{ display: "flex", justifyContent: justify(align) }}>
+            <a
+              href={url}
+              data-cbn-action={act}
+              data-cbn-wa-msg={act === "wa" ? waMessage : undefined}
+              {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
+              style={{
+                display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 50, padding: "8px 28px",
+                borderRadius: 999, fontWeight: 600, fontSize: 16, textDecoration: "none", textAlign: "center", lineHeight: 1.3,
+                boxSizing: "border-box", width: fullWidth === "ya" ? "100%" : undefined,
+                ...(act === "wa" && variant !== "outline"
+                  ? { background: "#17753F", color: "#fff" }
+                  : variant === "solid"
+                    ? { background: "var(--c-primary)", color: "#fff" }
+                    : { border: "2px solid var(--c-text)", color: "var(--c-text)", background: "#fff" }),
+              }}
+            >
+              {label}
+            </a>
+          </div>
+        );
+      },
     },
     Spasi: {
       label: "Spasi",
@@ -395,7 +468,8 @@ export function initialData(page: { title: string; theme?: ThemeName; background
     if (b.type === "image") content.push({ type: "Gambar", props: { id: id("Gambar"), src: b.src, alt: b.alt, width: "full", rounded: "ya" } });
     if (b.type === "video") content.push({ type: "Video", props: { id: id("Video"), url: b.url } });
     if (b.type === "divider") content.push({ type: "Garis", props: { id: id("Garis"), spacing: 8 } });
-    if (b.type === "button") content.push({ type: "Tombol", props: { id: id("Tombol"), label: b.label, href: b.href, variant: "solid", align: "center" } });
+    if (b.type === "button") content.push({ type: "Tombol", props: { id: id("Tombol"), label: b.label, action: "link", href: b.href, newTab: "tidak",
+      waNumber: "", waMessage: "", variant: "solid", fullWidth: "tidak", align: "center" } });
   }
   return {
     root: {
@@ -409,6 +483,7 @@ export function initialData(page: { title: string; theme?: ThemeName; background
         width: "hp",
         gap: 20,
         padding: 20,
+        flow: DEFAULT_FLOW,
       },
     },
     content,

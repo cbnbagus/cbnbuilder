@@ -8,7 +8,7 @@ export type TrackType =
 const SESSION_KEY = "cbn_sid";
 const SENT_KEY = "cbn_sent";
 
-function sessionId(): string {
+export function sessionId(): string {
   try {
     let id = localStorage.getItem(SESSION_KEY);
     if (!id) {
@@ -33,23 +33,21 @@ function alreadySent(key: string): boolean {
   return false;
 }
 
+/** Sumber kunjungan dari URL (utm_* dan ref). */
+export function visitContext() {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    sessionId: sessionId(),
+    ref: params.get("ref"),
+    utm: { source: params.get("utm_source"), campaign: params.get("utm_campaign"), medium: params.get("utm_medium") },
+  };
+}
+
 /** Kirim satu event. Event yang sama untuk halaman yang sama hanya dihitung sekali per sesi. */
 export function track(pageId: string, type: TrackType, value?: string) {
   if (typeof window === "undefined") return;
   if (alreadySent(`${pageId}:${type}:${value ?? ""}`)) return;
-  const params = new URLSearchParams(window.location.search);
-  const body = JSON.stringify({
-    pageId,
-    type,
-    value,
-    sessionId: sessionId(),
-    ref: params.get("ref"),
-    utm: {
-      source: params.get("utm_source"),
-      campaign: params.get("utm_campaign"),
-      medium: params.get("utm_medium"),
-    },
-  });
+  const body = JSON.stringify({ pageId, type, value, ...visitContext() });
   if (navigator.sendBeacon) {
     navigator.sendBeacon("/api/track", new Blob([body], { type: "application/json" }));
   } else {
