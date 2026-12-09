@@ -15,6 +15,9 @@ Next.js di Vercel + Firebase (Auth, Firestore, Storage). Tanpa Apps Script.
 - Pengaturan halaman (klik area kosong / root): palet warna, latar (putih/lembut/gradasi), logo, nomor WA, domain campaign
 - Simpan dengan tombol **Publish** di editor; domain campaign otomatis didaftarkan ke koleksi `domains`
 
+- Blok **Kotak**: wadah berwarna (pilih warna latar, warna teks, jarak dalam, lengkung sudut, garis tepi, bayangan); blok lain bisa di-drag ke dalamnya
+- Zoom editor sampai 200% (lewat `patches/` + `patch-package`, otomatis terpasang saat `npm install`)
+
 Tahap berikutnya: alur salvation & leads (C), dashboard (D), kesaksian & reshare (E).
 
 ## Menjalankan di komputer

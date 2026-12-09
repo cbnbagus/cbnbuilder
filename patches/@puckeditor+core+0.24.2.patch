@@ -1,0 +1,39 @@
+diff --git a/node_modules/@puckeditor/core/dist/chunk-EZWWOJVC.mjs b/node_modules/@puckeditor/core/dist/chunk-EZWWOJVC.mjs
+index a45b747..4f1e1d7 100644
+--- a/node_modules/@puckeditor/core/dist/chunk-EZWWOJVC.mjs
++++ b/node_modules/@puckeditor/core/dist/chunk-EZWWOJVC.mjs
+@@ -13534,7 +13534,7 @@ var ViewportControls = ({
+           label: autoZoomLabel
+         }
+       ]
+-    ].filter((a) => a.value <= autoZoom).sort((a, b) => a.value > b.value ? 1 : -1),
++    ].filter((a) => a.value <= Math.max(autoZoom, 2)).sort((a, b) => a.value > b.value ? 1 : -1),
+     [autoZoom, autoZoomLabel]
+   );
+   const [activeViewport, setActiveViewport] = useState24(
+diff --git a/node_modules/@puckeditor/core/dist/index.js b/node_modules/@puckeditor/core/dist/index.js
+index a1a634b..ee3281b 100644
+--- a/node_modules/@puckeditor/core/dist/index.js
++++ b/node_modules/@puckeditor/core/dist/index.js
+@@ -19851,7 +19851,7 @@ var ViewportControls = ({
+           label: autoZoomLabel
+         }
+       ]
+-    ].filter((a) => a.value <= autoZoom).sort((a, b) => a.value > b.value ? 1 : -1),
++    ].filter((a) => a.value <= Math.max(autoZoom, 2)).sort((a, b) => a.value > b.value ? 1 : -1),
+     [autoZoom, autoZoomLabel]
+   );
+   const [activeViewport, setActiveViewport] = (0, import_react106.useState)(
+diff --git a/node_modules/@puckeditor/core/dist/no-external.js b/node_modules/@puckeditor/core/dist/no-external.js
+index e273fbe..c75d950 100644
+--- a/node_modules/@puckeditor/core/dist/no-external.js
++++ b/node_modules/@puckeditor/core/dist/no-external.js
+@@ -19851,7 +19851,7 @@ var ViewportControls = ({
+           label: autoZoomLabel
+         }
+       ]
+-    ].filter((a) => a.value <= autoZoom).sort((a, b) => a.value > b.value ? 1 : -1),
++    ].filter((a) => a.value <= Math.max(autoZoom, 2)).sort((a, b) => a.value > b.value ? 1 : -1),
+     [autoZoom, autoZoomLabel]
+   );
+   const [activeViewport, setActiveViewport] = (0, import_react106.useState)(

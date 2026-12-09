@@ -1,4 +1,4 @@
-import type { Config, Data } from "@puckeditor/core";
+import type { Config, Data, Slot } from "@puckeditor/core";
 import type { CSSProperties, ReactNode } from "react";
 import { THEMES, pageBackground } from "@/lib/themes";
 import type { BackgroundMode, Block, ThemeName } from "@/lib/types";
@@ -16,6 +16,15 @@ type VideoProps = { url: string };
 type DividerProps = { spacing: number };
 type ButtonProps = { label: string; href: string; variant: "solid" | "outline"; align: Align };
 type SpacerProps = { height: number };
+type BoxProps = {
+  content: Slot;
+  bg: string;
+  textColor: "gelap" | "putih";
+  padding: number;
+  radius: number;
+  border: "ya" | "tidak";
+  shadow: "ya" | "tidak";
+};
 
 export type RootProps = {
   title: string;
@@ -37,6 +46,7 @@ type Components = {
   Garis: DividerProps;
   Tombol: ButtonProps;
   Spasi: SpacerProps;
+  Kotak: BoxProps;
 };
 
 export type PageData = Data<Components, RootProps>;
@@ -65,7 +75,7 @@ const GOOGLE_FONTS_URL =
   "&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400" +
   "&family=Lora:ital,wght@0,400;0,600;0,700;1,400&display=swap";
 const WEIGHT = { normal: 400, semi: 600, bold: 700 };
-const COLOR: Record<TextColor, string> = { default: "#14213D", aksen: "var(--c-text)", abu: "#4B5567", putih: "#FFFFFF" };
+const COLOR: Record<TextColor, string> = { default: "inherit", aksen: "var(--c-text)", abu: "#4B5567", putih: "#FFFFFF" };
 const LEGACY_SIZE = { heading: { s: 24, m: 32, l: 40 }, text: { s: 14, m: 16, l: 19 } };
 
 function typoFields(defaultSizeLabel: string) {
@@ -90,7 +100,7 @@ function typoFields(defaultSizeLabel: string) {
       type: "select" as const,
       label: "Warna teks",
       options: [
-        { label: "Gelap (bawaan)", value: "default" },
+        { label: "Ikuti kotak / bawaan", value: "default" },
         { label: "Warna tema", value: "aksen" },
         { label: "Abu-abu", value: "abu" },
         { label: "Putih", value: "putih" },
@@ -208,6 +218,7 @@ export const baseConfig: Config<Components, RootProps> = {
   },
   categories: {
     dasar: { title: "Blok dasar", components: ["Judul", "Teks", "Gambar", "Video", "Garis", "Tombol", "Spasi"] },
+    tata: { title: "Tata letak", components: ["Kotak"] },
   },
   components: {
     Judul: {
@@ -219,7 +230,7 @@ export const baseConfig: Config<Components, RootProps> = {
     Teks: {
       label: "Teks",
       fields: { text: { type: "textarea", label: "Teks (bisa juga diketik langsung di pratinjau)", contentEditable: true }, ...typoFields("· bawaan 16") },
-      defaultProps: { text: "Tulis paragraf di sini.", font: "sans", size: 16, weight: "normal", italic: "tidak", color: "abu", align: "center" },
+      defaultProps: { text: "Tulis paragraf di sini.", font: "sans", size: 16, weight: "normal", italic: "tidak", color: "default", align: "center" },
       render: ({ text, ...p }) => <p style={typoStyle(p, "text")}>{text}</p>,
     },
     Gambar: {
@@ -311,6 +322,43 @@ export const baseConfig: Config<Components, RootProps> = {
       fields: { height: { type: "number", label: "Tinggi (px)", min: 4, max: 200 } },
       defaultProps: { height: 24 },
       render: ({ height }) => <div style={{ height }} aria-hidden="true" />,
+    },
+    Kotak: {
+      label: "Kotak",
+      fields: {
+        content: { type: "slot", label: "Isi kotak" },
+        bg: { type: "text", label: "Warna latar kotak" },
+        textColor: { type: "radio", label: "Warna teks di dalam", options: [{ label: "Gelap", value: "gelap" }, { label: "Putih", value: "putih" }] },
+        padding: { type: "number", label: "Jarak dalam (px)", min: 0, max: 64 },
+        radius: { type: "number", label: "Lengkung sudut (px)", min: 0, max: 40 },
+        border: { type: "radio", label: "Garis tepi", options: [{ label: "Tidak", value: "tidak" }, { label: "Ya", value: "ya" }] },
+        shadow: { type: "radio", label: "Bayangan", options: [{ label: "Tidak", value: "tidak" }, { label: "Ya", value: "ya" }] },
+      },
+      defaultProps: {
+        content: [
+          { type: "Teks", props: { text: "Tulis teks di dalam kotak.", font: "sans", size: 16, weight: "normal", italic: "tidak", color: "default", align: "center" } },
+        ],
+        bg: "var(--c-panel)",
+        textColor: "gelap",
+        padding: 20,
+        radius: 14,
+        border: "tidak",
+        shadow: "tidak",
+      },
+      render: ({ content: Content, bg, textColor, padding, radius, border, shadow }) => (
+        <div
+          style={{
+            background: bg || "var(--c-panel)",
+            color: textColor === "putih" ? "#FFFFFF" : "#14213D",
+            padding: typeof padding === "number" ? padding : 20,
+            borderRadius: typeof radius === "number" ? radius : 14,
+            border: border === "ya" ? "1px solid rgba(20,33,61,0.15)" : "none",
+            boxShadow: shadow === "ya" ? "0 6px 20px rgba(20,33,61,0.12)" : "none",
+          }}
+        >
+          <Content style={{ display: "flex", flexDirection: "column", gap: 12 }} minEmptyHeight={48} />
+        </div>
+      ),
     },
   },
 };

@@ -9,6 +9,7 @@ import { doc, getDoc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase-client";
 import { baseConfig, initialData, type PageData, type RootProps } from "@/puck/config";
 import { ImageUploadField } from "@/puck/ImageUploadField";
+import { ColorField } from "@/puck/ColorField";
 import type { PageDoc } from "@/lib/types";
 
 const VIEWPORTS = [
@@ -61,6 +62,19 @@ export default function EditPage() {
               label: "Gambar",
               render: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
                 <ImageUploadField pageId={id} value={value} onChange={onChange} />
+              ),
+            },
+          },
+        },
+        Kotak: {
+          ...c.components.Kotak,
+          fields: {
+            ...c.components.Kotak.fields,
+            bg: {
+              type: "custom",
+              label: "Warna latar kotak",
+              render: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+                <ColorField value={value} onChange={onChange} />
               ),
             },
           },
@@ -127,6 +141,7 @@ export default function EditPage() {
       headerTitle={page.title}
       headerPath={`/${page.slug}`}
       height="100vh"
+      ui={{ viewports: { current: { width: 390, height: "auto" }, controlsVisible: true, options: [] } }}
       renderHeaderActions={({ state }) => (
         <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
           {status && <span style={{ color: dirty ? "#9A3412" : "#4B5567" }}>{status}</span>}
