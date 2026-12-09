@@ -137,9 +137,14 @@ export default function PagesList() {
                   </button>
                 </td>
                 <td className="px-3 py-3 text-right">
-                  <Link href={`/admin/pages/${r.id}/edit`} className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white">
-                    Edit
-                  </Link>
+                  <span className="inline-flex gap-2">
+                    <Link href={`/admin/pages/${r.id}/stats`} className="rounded-lg border border-slate-300 px-4 py-2 font-semibold">
+                      Dashboard
+                    </Link>
+                    <Link href={`/admin/pages/${r.id}/edit`} className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white">
+                      Edit
+                    </Link>
+                  </span>
                 </td>
               </tr>
             ))}
