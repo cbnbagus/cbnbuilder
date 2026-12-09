@@ -29,8 +29,10 @@ type ButtonProps = {
   waMessage: string;
   variant: "solid" | "outline";
   fullWidth: "ya" | "tidak";
+  size: "s" | "m" | "l";
   align: Align;
 };
+type RowProps = { content: Slot; columns: number; gap: number };
 type SpacerProps = { height: number };
 type BoxProps = {
   content: Slot;
@@ -64,6 +66,7 @@ type Components = {
   Tombol: ButtonProps;
   Spasi: SpacerProps;
   Kotak: BoxProps;
+  Baris: RowProps;
 };
 
 export type PageData = Data<Components, RootProps>;
@@ -78,6 +81,12 @@ const alignField = {
     { label: "Kanan", value: "right" },
   ],
 };
+const BUTTON_SIZE = {
+  s: { h: 40, font: 14, pad: "6px 18px" },
+  m: { h: 50, font: 16, pad: "8px 28px" },
+  l: { h: 58, font: 18, pad: "10px 32px" },
+};
+
 /* ---------- Tipografi ---------- */
 export const FONTS: Record<FontKey, { label: string; css: string }> = {
   sans: { label: "Sistem (bawaan)", css: "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" },
@@ -268,7 +277,7 @@ export const baseConfig: Config<Components, RootProps> = {
   },
   categories: {
     dasar: { title: "Blok dasar", components: ["Judul", "Teks", "Gambar", "Video", "Garis", "Tombol", "Spasi"] },
-    tata: { title: "Tata letak", components: ["Kotak"] },
+    tata: { title: "Tata letak", components: ["Kotak", "Baris"] },
   },
   components: {
     Judul: {
@@ -373,14 +382,24 @@ export const baseConfig: Config<Components, RootProps> = {
         waNumber: { type: "text", label: "Nomor WA (kosong = nomor tim di Pengaturan halaman)" },
         waMessage: { type: "textarea", label: "Pesan awal WhatsApp" },
         variant: { type: "radio", label: "Gaya", options: [{ label: "Penuh", value: "solid" }, { label: "Garis", value: "outline" }] },
-        fullWidth: { type: "radio", label: "Lebar tombol", options: [{ label: "Pas tulisan", value: "tidak" }, { label: "Selebar halaman", value: "ya" }] },
+        size: {
+          type: "radio",
+          label: "Ukuran tombol",
+          options: [
+            { label: "Kecil", value: "s" },
+            { label: "Sedang", value: "m" },
+            { label: "Besar", value: "l" },
+          ],
+        },
+        fullWidth: { type: "radio", label: "Lebar tombol", options: [{ label: "Pas tulisan", value: "tidak" }, { label: "Penuh", value: "ya" }] },
         align: alignField,
       },
       defaultProps: {
         label: "Ya, saya berdoa terima Yesus", action: "ya", href: "", newTab: "tidak", waNumber: "",
-        waMessage: "Halo, saya ingin bertanya.", variant: "solid", fullWidth: "ya", align: "center",
+        waMessage: "Halo, saya ingin bertanya.", variant: "solid", fullWidth: "ya", size: "m", align: "center",
       },
-      render: ({ label, action, href, newTab, waNumber, waMessage, variant, fullWidth, align }) => {
+      render: ({ label, action, href, newTab, waNumber, waMessage, variant, fullWidth, size, align }) => {
+        const sz = BUTTON_SIZE[size] ?? BUTTON_SIZE.m;
         const act: ButtonAction = action ?? (href ? "link" : "ya"); // tombol lama (sebelum ada pilihan tujuan) = link
         let url = "#";
         if (act === "link") url = href || "#";
@@ -394,8 +413,8 @@ export const baseConfig: Config<Components, RootProps> = {
               data-cbn-wa-msg={act === "wa" ? waMessage : undefined}
               {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
               style={{
-                display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 50, padding: "8px 28px",
-                borderRadius: 999, fontWeight: 600, fontSize: 16, textDecoration: "none", textAlign: "center", lineHeight: 1.3,
+                display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: sz.h, padding: sz.pad,
+                borderRadius: 999, fontWeight: 600, fontSize: sz.font, textDecoration: "none", textAlign: "center", lineHeight: 1.3,
                 boxSizing: "border-box", width: fullWidth === "ya" ? "100%" : undefined,
                 ...(act === "wa" && variant !== "outline"
                   ? { background: "#17753F", color: "#fff" }
@@ -453,6 +472,40 @@ export const baseConfig: Config<Components, RootProps> = {
         </div>
       ),
     },
+    Baris: {
+      label: "Baris (sejajar)",
+      fields: {
+        content: { type: "slot", label: "Isi baris" },
+        columns: {
+          type: "radio",
+          label: "Jumlah kolom",
+          options: [
+            { label: "2", value: 2 },
+            { label: "3", value: 3 },
+          ],
+        },
+        gap: { type: "number", label: "Jarak antar kolom (px)", min: 0, max: 40 },
+      },
+      defaultProps: {
+        content: [
+          { type: "Tombol", props: { label: "YA", action: "ya", href: "", newTab: "tidak", waNumber: "", waMessage: "", variant: "solid", fullWidth: "ya", size: "m", align: "center" } },
+          { type: "Tombol", props: { label: "TIDAK", action: "belum", href: "", newTab: "tidak", waNumber: "", waMessage: "", variant: "outline", fullWidth: "ya", size: "m", align: "center" } },
+        ],
+        columns: 2,
+        gap: 12,
+      },
+      render: ({ content: Content, columns, gap }) => (
+        <Content
+          style={{
+            display: "grid",
+            gridTemplateColumns: `repeat(${columns === 3 ? 3 : 2}, minmax(0, 1fr))`,
+            gap: typeof gap === "number" ? gap : 12,
+            alignItems: "center",
+          }}
+          minEmptyHeight={56}
+        />
+      ),
+    },
   },
 };
 
@@ -469,7 +522,7 @@ export function initialData(page: { title: string; theme?: ThemeName; background
     if (b.type === "video") content.push({ type: "Video", props: { id: id("Video"), url: b.url } });
     if (b.type === "divider") content.push({ type: "Garis", props: { id: id("Garis"), spacing: 8 } });
     if (b.type === "button") content.push({ type: "Tombol", props: { id: id("Tombol"), label: b.label, action: "link", href: b.href, newTab: "tidak",
-      waNumber: "", waMessage: "", variant: "solid", fullWidth: "tidak", align: "center" } });
+      waNumber: "", waMessage: "", variant: "solid", fullWidth: "tidak", size: "m", align: "center" } });
   }
   return {
     root: {
