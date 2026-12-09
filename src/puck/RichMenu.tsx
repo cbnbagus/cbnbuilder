@@ -14,6 +14,19 @@ const COLORS: { label: string; value: string }[] = [
   { label: "Putih", value: "#FFFFFF" },
 ];
 
+/** Keluarkan baris aktif dari bullet/nomor (bila ada), lalu jadikan sub-judul atau teks biasa. */
+function convertLine(editor: Editor, to: "heading" | "paragraph") {
+  for (let i = 0; i < 4 && editor.isActive("listItem"); i++) {
+    if (!editor.chain().focus().liftListItem("listItem").run()) break;
+  }
+  const chain = editor.chain().focus();
+  (to === "heading" ? chain.setHeading({ level: 3 }) : chain.setParagraph()).run();
+}
+
+const btn: React.CSSProperties = {
+  height: 30, border: "1px solid #C9D0DB", borderRadius: 6, background: "#fff", color: "#14213D", fontSize: 12,
+  padding: "0 8px", cursor: "pointer", whiteSpace: "nowrap",
+};
 const ctl: React.CSSProperties = { height: 30, border: "1px solid #C9D0DB", borderRadius: 6, background: "#fff", color: "#14213D", fontSize: 12, padding: "0 4px" };
 
 /** Menu teks kaya: tombol bawaan Puck (tebal, miring, bullet, dll.) + ukuran & warna per kata. */
@@ -23,6 +36,14 @@ export function RichMenu({ children, editor }: { children: ReactNode; editor: Ed
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
       {children}
+      <button type="button" style={btn} title="Jadikan baris ini sub-judul (keluar dari bullet)"
+        onMouseDown={(e) => e.preventDefault()} onClick={() => editor && convertLine(editor, "heading")}>
+        Sub-judul
+      </button>
+      <button type="button" style={btn} title="Jadikan baris ini teks biasa (hapus bullet / sub-judul)"
+        onMouseDown={(e) => e.preventDefault()} onClick={() => editor && convertLine(editor, "paragraph")}>
+        Teks biasa
+      </button>
       <select
         aria-label="Ukuran huruf kata terpilih"
         title="Ukuran huruf kata terpilih"
