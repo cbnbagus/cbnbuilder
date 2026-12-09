@@ -4,12 +4,11 @@ import "@puckeditor/core/puck.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Puck, type Config } from "@puckeditor/core";
+import { Puck } from "@puckeditor/core";
 import { doc, getDoc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase-client";
-import { baseConfig, initialData, type PageData, type RootProps } from "@/puck/config";
-import { ImageUploadField } from "@/puck/ImageUploadField";
-import { ColorField } from "@/puck/ColorField";
+import { initialData, type PageData, type RootProps } from "@/puck/config";
+import { makeEditorConfig } from "@/puck/editorConfig";
 import type { PageDoc } from "@/lib/types";
 
 const VIEWPORTS = [
@@ -46,42 +45,8 @@ export default function EditPage() {
     });
   }, [id]);
 
-  // Field gambar memakai upload ke Storage (hanya di editor).
-  const config = useMemo(() => {
-    const c = baseConfig as Config;
-    return {
-      ...c,
-      components: {
-        ...c.components,
-        Gambar: {
-          ...c.components.Gambar,
-          fields: {
-            ...c.components.Gambar.fields,
-            src: {
-              type: "custom",
-              label: "Gambar",
-              render: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-                <ImageUploadField pageId={id} value={value} onChange={onChange} />
-              ),
-            },
-          },
-        },
-        Kotak: {
-          ...c.components.Kotak,
-          fields: {
-            ...c.components.Kotak.fields,
-            bg: {
-              type: "custom",
-              label: "Warna latar kotak",
-              render: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-                <ColorField value={value} onChange={onChange} />
-              ),
-            },
-          },
-        },
-      },
-    } as Config;
-  }, [id]);
+  // Field khusus editor: upload gambar, pemilih warna, menu teks kaya.
+  const config = useMemo(() => makeEditorConfig(id), [id]);
 
   const save = async (next: PageData | import("@puckeditor/core").Data) => {
     if (!page || saving) return;

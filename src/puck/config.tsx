@@ -1,6 +1,7 @@
 import type { Config, Data, Slot } from "@puckeditor/core";
 import type { CSSProperties, ReactNode } from "react";
 import { THEMES, pageBackground } from "@/lib/themes";
+import { RICH_CSS, RICH_EXTENSIONS } from "./rich";
 import type { BackgroundMode, Block, ThemeName } from "@/lib/types";
 
 /* ---------- Tipe props tiap blok ---------- */
@@ -10,7 +11,8 @@ type Weight = "normal" | "semi" | "bold";
 type TextColor = "default" | "aksen" | "abu" | "putih";
 type Typo = { font: FontKey; size: number | "s" | "m" | "l"; weight: Weight; color: TextColor; align: Align; italic: "ya" | "tidak" };
 type HeadingProps = { text: string } & Typo;
-type TextProps = { text: string } & Typo;
+/** `text` = isi teks kaya. Saat dirender, Puck/halaman publik mengubahnya jadi elemen. */
+type TextProps = { text: ReactNode } & Typo;
 type ImageProps = { src: string; alt: string; width: "full" | "medium" | "small"; rounded: "ya" | "tidak" };
 type VideoProps = { url: string };
 type DividerProps = { spacing: number };
@@ -199,6 +201,7 @@ export const baseConfig: Config<Components, RootProps> = {
         <div style={page}>
           {/* React memindahkan stylesheet ini ke <head>; font hanya diunduh bila dipakai. */}
           <link rel="stylesheet" href={GOOGLE_FONTS_URL} precedence="default" />
+          <style href="cbn-rich" precedence="default">{RICH_CSS}</style>
           <div style={{ padding: `28px ${pad}px 48px`, display: "flex", flexDirection: "column", gap: typeof gap === "number" ? gap : 20 }}>
             {showLogo !== "tidak" && (
               <div
@@ -229,9 +232,22 @@ export const baseConfig: Config<Components, RootProps> = {
     },
     Teks: {
       label: "Teks",
-      fields: { text: { type: "textarea", label: "Teks (bisa juga diketik langsung di pratinjau)", contentEditable: true }, ...typoFields("· bawaan 16") },
+      fields: {
+        text: {
+          type: "richtext",
+          label: "Teks (blok kata untuk tebal, miring, bullet, ukuran, warna)",
+          contentEditable: true,
+          options: { codeBlock: false, code: false, heading: { levels: [2, 3] } },
+          tiptap: { extensions: RICH_EXTENSIONS },
+        },
+        ...typoFields("· bawaan 16"),
+      },
       defaultProps: { text: "Tulis paragraf di sini.", font: "sans", size: 16, weight: "normal", italic: "tidak", color: "default", align: "center" },
-      render: ({ text, ...p }) => <p style={typoStyle(p, "text")}>{text}</p>,
+      render: ({ text, ...p }) => (
+        <div className="cbn-rich" style={{ ...typoStyle(p, "text"), whiteSpace: "normal" }}>
+          {text}
+        </div>
+      ),
     },
     Gambar: {
       label: "Gambar",
