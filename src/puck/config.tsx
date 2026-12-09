@@ -202,7 +202,11 @@ export const baseConfig: Config<Components, RootProps> = {
           {/* React memindahkan stylesheet ini ke <head>; font hanya diunduh bila dipakai. */}
           <link rel="stylesheet" href={GOOGLE_FONTS_URL} precedence="default" />
           <style href="cbn-rich" precedence="default">{RICH_CSS}</style>
-          <div style={{ padding: `28px ${pad}px 48px`, display: "flex", flexDirection: "column", gap: typeof gap === "number" ? gap : 20 }}>
+          <div
+            className="cbn-flow"
+            style={{ padding: `28px ${pad}px 48px`, display: "flex", flexDirection: "column", gap: "var(--cbn-gap)",
+              ["--cbn-gap" as string]: `${typeof gap === "number" ? gap : 20}px` }}
+          >
             {showLogo !== "tidak" && (
               <div
                 aria-label="CBN"
