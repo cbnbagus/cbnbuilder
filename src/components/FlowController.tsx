@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { track, visitContext } from "@/lib/track";
-import { isValidVisitorWa, waLink } from "@/lib/wa";
+import { isValidVisitorWa, normalizeWa, waLink } from "@/lib/wa";
 import type { FlowTexts } from "@/lib/flow";
 
 type Step = "agama" | "followup" | "kontak" | "selesai" | "belum";
@@ -23,6 +23,7 @@ export default function FlowController({ pageId, texts, waNumber, pageBg }: {
   const [err, setErr] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const religions = texts.religions.split(",").map((r) => r.trim()).filter(Boolean);
+  const hasWa = normalizeWa(waNumber).length >= 10;
   const askWaUrl = waLink(waNumber, texts.waMessage);
 
   // Klik tombol di halaman.
@@ -46,7 +47,9 @@ export default function FlowController({ pageId, texts, waNumber, pageBg }: {
         // Tombol WA tanpa nomor sendiri memakai nomor tim dari Pengaturan halaman.
         if (el.getAttribute("href") === "#") {
           e.preventDefault();
-          window.open(waLink(waNumber, el.dataset.cbnWaMsg || texts.waMessage), "_blank", "noopener");
+          if (normalizeWa(waNumber).length >= 10) {
+            window.open(waLink(waNumber, el.dataset.cbnWaMsg || texts.waMessage), "_blank", "noopener");
+          }
         }
       }
     };
@@ -160,9 +163,11 @@ export default function FlowController({ pageId, texts, waNumber, pageBg }: {
             <button type="button" style={S.primary} onClick={() => { track(pageId, "willing_yes"); setStep("kontak"); }}>
               Ya, boleh hubungi saya
             </button>
-            <a href={askWaUrl} target="_blank" rel="noreferrer" style={S.wa} onClick={() => track(pageId, "ask_wa")}>
-              Mau tanya dulu via WhatsApp
-            </a>
+            {hasWa && (
+              <a href={askWaUrl} target="_blank" rel="noreferrer" style={S.wa} onClick={() => track(pageId, "ask_wa")}>
+                Mau tanya dulu via WhatsApp
+              </a>
+            )}
             <button type="button" style={S.link} onClick={() => setStep(null)}>Kembali ke halaman</button>
           </>
         )}
