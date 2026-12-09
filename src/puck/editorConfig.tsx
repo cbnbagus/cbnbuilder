@@ -34,7 +34,6 @@ export function makeEditorConfig(pageId: string): Config {
               ...(c.components.Teks.fields as Record<string, { type: "richtext" }>).text,
               type: "richtext",
               renderMenu: RichMenu,
-              renderInlineMenu: RichMenu,
             },
           },
         },
