@@ -14,6 +14,13 @@ export type FlowTexts = {
   thanksTitle: string;
   thanksText: string;
   waMessage: string;
+  testimonyQuestion: string;
+  testimonyNote: string;
+  shareTitle: string;
+  shareText: string;
+  shareImage: string;
+  shareVideo: string;
+  shareCaption: string;
 };
 
 export const DEFAULT_FLOW: FlowTexts = {
@@ -31,6 +38,13 @@ export const DEFAULT_FLOW: FlowTexts = {
   thanksTitle: "Terima kasih!",
   thanksText: "Tuhan memberkati langkah baru Anda.",
   waMessage: "Halo, saya ingin bertanya.",
+  testimonyQuestion: "Apa yang kamu rasakan saat berdoa tadi?",
+  testimonyNote: "Ceritamu hanya dibaca oleh tim CBN dan tidak ditampilkan ke publik.",
+  shareTitle: "Jadilah berkat hari ini",
+  shareText: "Bagikan konten ini ke teman dan keluargamu.",
+  shareImage: "",
+  shareVideo: "",
+  shareCaption: "",
 };
 
 export const withFlowDefaults = (f?: Partial<FlowTexts>): FlowTexts => {

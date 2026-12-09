@@ -9,8 +9,28 @@ import { RichMenu } from "./RichMenu";
 /** Konfigurasi editor = konfigurasi dasar + field yang hanya berjalan di browser. */
 export function makeEditorConfig(pageId: string): Config {
     const c = baseConfig as Config;
+    const rootFields = (c.root?.fields ?? {}) as Record<string, { type: string; objectFields?: Record<string, unknown> }>;
     return {
       ...c,
+      root: {
+        ...c.root,
+        fields: {
+          ...rootFields,
+          flow: {
+            ...rootFields.flow,
+            objectFields: {
+              ...rootFields.flow?.objectFields,
+              shareImage: {
+                type: "custom",
+                label: "Gambar untuk dibagikan",
+                render: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+                  <ImageUploadField pageId={pageId} value={value} onChange={onChange} />
+                ),
+              },
+            },
+          },
+        },
+      },
       components: {
         ...c.components,
         Gambar: {

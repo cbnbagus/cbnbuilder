@@ -5,6 +5,7 @@ import { RICH_CSS, RICH_EXTENSIONS } from "./rich";
 import FlowController from "@/components/FlowController";
 import { DEFAULT_FLOW, withFlowDefaults, type FlowTexts } from "@/lib/flow";
 import { waLink } from "@/lib/wa";
+import { youtubeEmbed } from "@/lib/youtube";
 import type { BackgroundMode, Block, ThemeName } from "@/lib/types";
 
 /* ---------- Tipe props tiap blok ---------- */
@@ -152,10 +153,7 @@ function typoStyle(p: Typo, kind: "heading" | "text"): CSSProperties {
 }
 const justify = (a: Align) => (a === "left" ? "flex-start" : a === "right" ? "flex-end" : "center");
 
-export function youtubeEmbed(url: string): string | null {
-  const m = (url ?? "").match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
-  return m ? `https://www.youtube.com/embed/${m[1]}` : null;
-}
+export { youtubeEmbed } from "@/lib/youtube";
 
 /**
  * Konfigurasi blok. Field gambar di sini berupa input URL biasa;
@@ -217,6 +215,13 @@ export const baseConfig: Config<Components, RootProps> = {
           thanksTitle: { type: "text", label: "Judul terima kasih" },
           thanksText: { type: "textarea", label: "Teks terima kasih" },
           waMessage: { type: "textarea", label: "Pesan awal WA untuk “Tanya dulu”" },
+          testimonyQuestion: { type: "textarea", label: "Pertanyaan kesaksian (setelah YA)" },
+          testimonyNote: { type: "textarea", label: "Keterangan di bawah pertanyaan kesaksian" },
+          shareTitle: { type: "text", label: "Judul ajakan membagikan" },
+          shareText: { type: "textarea", label: "Teks ajakan membagikan" },
+          shareImage: { type: "text", label: "Gambar untuk dibagikan (URL)" },
+          shareVideo: { type: "text", label: "Atau video YouTube untuk dibagikan (link)" },
+          shareCaption: { type: "textarea", label: "Caption yang ikut terkirim saat dibagikan" },
         },
       },
     },

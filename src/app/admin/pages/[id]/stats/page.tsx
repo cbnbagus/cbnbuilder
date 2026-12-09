@@ -101,6 +101,12 @@ export default function StatsPage() {
     { label: "Bersedia dihubungi", value: willingYes },
     { label: "Kirim nama + WhatsApp", value: submitted },
   ];
+  const shares = Object.entries(sum.t)
+    .filter(([k]) => k.startsWith("share_"))
+    .map(([k, v]) => ({ label: titleCase(k.slice(6)), value: v }))
+    .sort((a, b) => b.value - a.value);
+  const shareTotal = shares.reduce((a, r) => a + r.value, 0);
+  const sharedVisits = Object.entries(sum.src).filter(([s]) => s.startsWith("share_")).reduce((a, [, v]) => a + (v.view ?? 0), 0);
   const sources = Object.entries(sum.src)
     .map(([s, v]) => ({ name: s, visitors: v.view ?? 0, yes: v.answer_yes ?? 0, leads: v.submit_form ?? 0 }))
     .sort((a, b) => b.visitors - a.visitors);
@@ -157,6 +163,9 @@ export default function StatsPage() {
               <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Sampai tanggal" className="h-10 rounded-lg border border-slate-300 px-2" />
             </span>
           )}
+          <Link href={`/admin/pages/${id}/testimonies`} className="flex h-10 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold">
+            Kesaksian{n("testimony") ? ` · ${fmt(n("testimony"))}` : ""}
+          </Link>
           <Link href={`/admin/pages/${id}/edit`} className="flex h-10 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold">Edit halaman</Link>
           <button onClick={exportCsv} className="h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white">Export CSV</button>
         </div>
@@ -243,6 +252,22 @@ export default function StatsPage() {
               </tbody>
             </table>
           )}
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Dibagikan (reshare)" aside={`${fmt(shareTotal)} klik bagikan · ${fmt(sharedVisits)} kunjungan dari link share`}>
+          {shares.length === 0 ? <Empty /> : shares.map((r) => (
+            <div key={r.label} className="flex flex-col gap-1">
+              <div className="flex justify-between text-sm"><span>{r.label}</span><span className="font-mono text-xs text-slate-600">{fmt(r.value)} · {pct(r.value, shareTotal)}%</span></div>
+              <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-orange-600" style={{ width: `${pct(r.value, shareTotal)}%` }} /></div>
+            </div>
+          ))}
+        </Card>
+        <Card title="Kesaksian">
+          <p className="text-3xl font-semibold">{fmt(n("testimony"))}</p>
+          <p className="text-sm text-slate-600">cerita masuk pada periode ini · {pct(n("testimony"), yes)}% dari yang menjawab YA</p>
+          <Link href={`/admin/pages/${id}/testimonies`} className="w-fit rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white">Baca kesaksian</Link>
         </Card>
       </div>
 

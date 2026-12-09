@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
-import { track, visitContext } from "@/lib/track";
+import { sessionId, track, visitContext } from "@/lib/track";
+import { shareTarget, shareUrl, type ShareChannel } from "@/lib/share";
+import { youtubeEmbed } from "@/lib/youtube";
 import { isValidVisitorWa, normalizeWa, waLink } from "@/lib/wa";
 import type { FlowTexts } from "@/lib/flow";
 
-type Step = "agama" | "followup" | "kontak" | "selesai" | "belum";
+type Step = "agama" | "followup" | "kontak" | "kesaksian" | "selesai" | "belum";
 type Answer = "YA" | "BELUM";
 
 /**
@@ -22,6 +24,9 @@ export default function FlowController({ pageId, texts, waNumber, pageBg }: {
   const [wa, setWa] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [cerita, setCerita] = useState("");
+  const [media, setMedia] = useState<File | null>(null);
+  const [copied, setCopied] = useState(false);
   const religions = texts.religions.split(",").map((r) => r.trim()).filter(Boolean);
   const hasWa = normalizeWa(waNumber).length >= 10;
   const askWaUrl = waLink(waNumber, texts.waMessage);
@@ -81,7 +86,7 @@ export default function FlowController({ pageId, texts, waNumber, pageBg }: {
 
   const chooseWilling = (yes: boolean) => {
     track(pageId, yes ? "willing_yes" : "willing_no");
-    setStep(yes ? "kontak" : "selesai");
+    setStep(yes ? "kontak" : "kesaksian");
   };
 
   const submit = async (e: FormEvent) => {
@@ -97,6 +102,38 @@ export default function FlowController({ pageId, texts, waNumber, pageBg }: {
         body: JSON.stringify({ pageId, nama: nama.trim(), wa, answer, agama, ...visitContext() }),
       });
       if (!res.ok) throw new Error();
+      setStep(answer === "YA" ? "kesaksian" : "selesai");
+    } catch {
+      setErr("Gagal mengirim. Periksa koneksi lalu coba lagi.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const sendTestimony = async (e: FormEvent) => {
+    e.preventDefault();
+    setErr(null);
+    if (cerita.trim().length < 3 && !media) return setErr("Tuliskan ceritamu terlebih dahulu.");
+    if (media && media.size > 50 * 1024 * 1024) return setErr("File maksimal 50 MB.");
+    setSending(true);
+    try {
+      let mediaPath: string | null = null;
+      if (media) {
+        // Firebase hanya dimuat saat ada file yang diunggah.
+        const [{ auth, storage }, { signInAnonymously }, { ref, uploadBytes }] = await Promise.all([
+          import("@/lib/firebase-client"), import("firebase/auth"), import("firebase/storage"),
+        ]);
+        if (!auth.currentUser) await signInAnonymously(auth);
+        const ext = (media.name.split(".").pop() ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+        mediaPath = `testimonies/${pageId}/${sessionId()}-${Date.now()}.${ext}`;
+        await uploadBytes(ref(storage, mediaPath), media, { contentType: media.type });
+      }
+      const res = await fetch("/api/testimony", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pageId, cerita: cerita.trim(), nama: nama.trim(), mediaPath, ...visitContext() }),
+      });
+      if (!res.ok) throw new Error();
       setStep("selesai");
     } catch {
       setErr("Gagal mengirim. Periksa koneksi lalu coba lagi.");
@@ -105,9 +142,30 @@ export default function FlowController({ pageId, texts, waNumber, pageBg }: {
     }
   };
 
+  const share = async (channel: ShareChannel) => {
+    track(pageId, "share", channel);
+    if (channel === "salin") {
+      try {
+        await navigator.clipboard.writeText(texts.shareCaption ? `${texts.shareCaption}\n${shareUrl("salin")}` : shareUrl("salin"));
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2500);
+      } catch { /* clipboard ditolak */ }
+      return;
+    }
+    if (channel === "lainnya") {
+      try {
+        await navigator.share({ title: document.title, text: texts.shareCaption, url: shareUrl("lainnya") });
+      } catch { /* dibatalkan */ }
+      return;
+    }
+    window.open(shareTarget(channel, texts.shareCaption), "_blank", "noopener");
+  };
+
   if (!step) return null;
 
   const dots = step === "belum" ? 1 : step === "agama" ? 2 : step === "followup" ? 3 : 4;
+  const video = youtubeEmbed(texts.shareVideo);
+  const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Langkah selanjutnya" style={S.backdrop}>
@@ -193,11 +251,69 @@ export default function FlowController({ pageId, texts, waNumber, pageBg }: {
           </form>
         )}
 
+        {step === "kesaksian" && (
+          <form onSubmit={sendTestimony} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <h2 style={S.h}>{texts.testimonyQuestion}</h2>
+            {texts.testimonyNote && <p style={{ ...S.p, fontSize: 14 }}>{texts.testimonyNote}</p>}
+            <label style={S.label}>
+              Ceritamu
+              <textarea value={cerita} onChange={(e) => setCerita(e.target.value)} rows={7} maxLength={5000}
+                placeholder="Tuliskan apa yang kamu rasakan…" style={{ ...S.input, height: "auto", padding: "12px 14px", resize: "vertical" }} />
+            </label>
+            <label style={S.label}>
+              <span>Nama <span style={{ fontWeight: 400, color: "#4B5567" }}>(boleh dikosongkan)</span></span>
+              <input value={nama} onChange={(e) => setNama(e.target.value)} maxLength={80} placeholder="Nama atau inisial" style={S.input} />
+            </label>
+            <label style={{ ...S.secondary, minHeight: 48, borderStyle: "dashed", fontSize: 14, cursor: "pointer" }}>
+              {media ? `Terpilih: ${media.name.slice(0, 28)}` : "Tambah foto / video (opsional)"}
+              <input type="file" accept="image/*,video/*" style={{ display: "none" }}
+                onChange={(e) => setMedia(e.target.files?.[0] ?? null)} />
+            </label>
+            {err && <p role="alert" style={{ margin: 0, color: "#B42318", fontSize: 14 }}>{err}</p>}
+            <button type="submit" disabled={sending} style={{ ...S.primary, opacity: sending ? 0.6 : 1 }}>
+              {sending ? "Mengirim…" : "Kirim cerita"}
+            </button>
+            <button type="button" style={S.link} onClick={() => { setErr(null); setStep("selesai"); }}>Lewati</button>
+          </form>
+        )}
+
         {step === "selesai" && (
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, textAlign: "center", paddingTop: 40 }}>
-            <div aria-hidden="true" style={S.check}>✓</div>
-            <h2 style={S.h}>{texts.thanksTitle}</h2>
-            <p style={S.p}>{texts.thanksText}</p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, textAlign: "center", paddingTop: 8 }}>
+              <div aria-hidden="true" style={S.check}>✓</div>
+              <h2 style={S.h}>{texts.thanksTitle}</h2>
+              <p style={S.p}>{texts.thanksText}</p>
+            </div>
+            <div style={{ ...S.card, marginTop: 4, gap: 14 }}>
+              <h3 style={{ ...S.h, fontSize: 19 }}>{texts.shareTitle}</h3>
+              {texts.shareText && <p style={S.p}>{texts.shareText}</p>}
+              {video ? (
+                <div style={{ aspectRatio: "16 / 9", borderRadius: 12, overflow: "hidden" }}>
+                  <iframe src={video} title="Video" style={{ width: "100%", height: "100%", border: 0 }} allowFullScreen />
+                </div>
+              ) : texts.shareImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={texts.shareImage} alt="" style={{ width: "100%", borderRadius: 12, display: "block" }} />
+              ) : null}
+              {texts.shareCaption && <p style={{ ...S.p, fontSize: 14, fontStyle: "italic" }}>{texts.shareCaption}</p>}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+                <button type="button" style={{ ...S.shareBtn, background: "#17753F", color: "#fff", border: 0 }} onClick={() => share("whatsapp")}>WhatsApp</button>
+                <button type="button" style={{ ...S.shareBtn, background: "#1B4DB1", color: "#fff", border: 0 }} onClick={() => share("facebook")}>Facebook</button>
+                <button type="button" style={{ ...S.shareBtn, background: "#1D6FA5", color: "#fff", border: 0 }} onClick={() => share("telegram")}>Telegram</button>
+                <button type="button" style={{ ...S.shareBtn, background: "#14213D", color: "#fff", border: 0 }} onClick={() => share("x")}>X</button>
+                <button type="button" style={S.shareBtn} onClick={() => share("salin")}>{copied ? "Tersalin ✓" : "Salin link"}</button>
+                {canNativeShare ? (
+                  <button type="button" style={S.shareBtn} onClick={() => share("lainnya")}>Lainnya…</button>
+                ) : texts.shareImage ? (
+                  <a href={texts.shareImage} target="_blank" rel="noreferrer" style={{ ...S.shareBtn, textDecoration: "none" }}>Simpan gambar</a>
+                ) : <span />}
+              </div>
+              {texts.shareImage && (
+                <p style={{ ...S.p, fontSize: 13 }}>
+                  Untuk Story Instagram / TikTok: <a href={texts.shareImage} target="_blank" rel="noreferrer" style={{ color: "var(--c-text)" }}>buka gambar</a>, simpan, lalu unggah dari galeri.
+                </p>
+              )}
+            </div>
             <button type="button" style={S.link} onClick={() => setStep(null)}>Kembali ke halaman</button>
           </div>
         )}
@@ -232,6 +348,10 @@ const S: Record<string, CSSProperties> = {
   link: { ...base, minHeight: 44, border: 0, background: "transparent", color: "var(--c-text)", fontSize: 15 },
   label: { display: "flex", flexDirection: "column", gap: 6, fontSize: 14, fontWeight: 600 },
   input: { height: 48, padding: "0 14px", border: "1px solid #C9D0DB", borderRadius: 10, fontSize: 16, fontFamily: "inherit", background: "#fff" },
+  shareBtn: {
+    minHeight: 44, borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+    border: "1px solid #C9D0DB", background: "#fff", color: "#14213D", display: "flex", alignItems: "center", justifyContent: "center",
+  },
   card: {
     display: "flex", flexDirection: "column", gap: 18, padding: 22, borderRadius: 14, marginTop: 24,
     background: "rgba(255,255,255,0.85)", border: "1px solid rgba(20,33,61,0.12)",
