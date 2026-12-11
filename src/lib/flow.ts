@@ -9,6 +9,9 @@ export type FlowTexts = {
   followupNo: string;
   notyetTitle: string;
   notyetText: string;
+  notyetQuestion: string;
+  notyetYes: string;
+  notyetWa: string;
   contactTitle: string;
   privacyNote: string;
   thanksTitle: string;
@@ -33,6 +36,9 @@ export const DEFAULT_FLOW: FlowTexts = {
   followupNo: "TIDAK",
   notyetTitle: "Belum siap? Tidak apa-apa",
   notyetText: "Terima kasih sudah membaca sampai sini. Kapan pun Anda ingin bertanya atau didoakan, tim kami siap menemani.",
+  notyetQuestion: "Bolehkah tim kami menghubungi Anda untuk ngobrol dan mendoakan Anda?",
+  notyetYes: "Ya, boleh hubungi saya",
+  notyetWa: "Mau tanya dulu via WhatsApp",
   contactTitle: "Data untuk follow up",
   privacyNote: "Data Anda hanya dipakai tim CBN untuk follow up rohani.",
   thanksTitle: "Terima kasih!",
@@ -55,3 +61,24 @@ export const withFlowDefaults = (f?: Partial<FlowTexts>): FlowTexts => {
   }
   return out;
 };
+
+/** Kolom tambahan di form follow up (di antara Nama dan No. WhatsApp). */
+export type FormField = {
+  label: string;
+  type: "text" | "number" | "select" | "textarea";
+  required: "ya" | "tidak";
+  options: string; // untuk "select", pisahkan koma
+};
+
+export const DEFAULT_FORM_FIELDS: FormField[] = [{ label: "Usia", type: "number", required: "tidak", options: "" }];
+
+export const cleanFormFields = (fields?: Partial<FormField>[]): FormField[] =>
+  (fields ?? [])
+    .filter((f) => typeof f?.label === "string" && f.label.trim())
+    .slice(0, 10)
+    .map((f) => ({
+      label: f.label!.trim().slice(0, 40),
+      type: (["text", "number", "select", "textarea"] as const).includes(f.type as FormField["type"]) ? (f.type as FormField["type"]) : "text",
+      required: f.required === "ya" ? "ya" : "tidak",
+      options: typeof f.options === "string" ? f.options : "",
+    }));
