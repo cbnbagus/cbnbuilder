@@ -185,7 +185,9 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
 
   /** Tombol custom di dalam layar. */
   const customButton = (it: StepItem) => {
-    track(pageId, "link", `tombol_${idx + 1}`);
+    // Dicatat per jalur, layar, dan urutan tombol custom di layar itu: mis. button_belum_2_1.
+    const nth = screen.items.filter((x) => x.jenis === "tombol").indexOf(it) + 1;
+    track(pageId, "button", `${path}_${idx + 1}_${nth}`);
     setErr(null);
     switch (it.aksi) {
       case "lanjut": return void go(idx + 2);
@@ -197,6 +199,7 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
       case "pesan": return setMessage(it.pesan || "Terima kasih.");
       case "wa": {
         const num = it.url || waNumber;
+        track(pageId, "ask_wa"); // ikut terhitung di TANYA WA
         if (normalizeWa(num).length >= 10) window.open(waLink(num, it.pesan), "_blank", "noopener");
         return;
       }

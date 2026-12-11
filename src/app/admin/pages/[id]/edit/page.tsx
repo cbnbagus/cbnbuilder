@@ -12,6 +12,9 @@ import { makeEditorConfig } from "@/puck/editorConfig";
 import { cleanPaths, legacyPaths } from "@/lib/paths";
 import { cleanFormFields, withFlowDefaults } from "@/lib/flow";
 import type { PageDoc } from "@/lib/types";
+import TemplateDialog from "@/components/TemplateDialog";
+import { useStaff } from "@/components/AdminShell";
+import { applyTemplate } from "@/lib/templates";
 
 const VIEWPORTS = [
   { width: 390, height: "auto" as const, label: "HP", icon: "Smartphone" as const },
@@ -29,6 +32,9 @@ export default function EditPage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const latest = useRef<PageData | null>(null);
+  const [tplData, setTplData] = useState<PageData | null>(null); // isi halaman saat jendela template dibuka
+  const [version, setVersion] = useState(0); // naik = editor dimuat ulang dengan data baru (setelah pakai template)
+  const { user } = useStaff();
 
   // Peringatan bila menutup tab sebelum menyimpan.
   useEffect(() => {
@@ -105,7 +111,25 @@ export default function EditPage() {
   }
 
   return (
+    <>
+    {tplData && (
+      <TemplateDialog
+        current={tplData}
+        userEmail={user.email ?? ""}
+        onClose={() => setTplData(null)}
+        onApply={(tpl, mode) => {
+          const next = applyTemplate(tpl, tplData, mode);
+          latest.current = next;
+          setData(next);
+          setVersion((v) => v + 1);
+          setDirty(true);
+          setStatus(`Template "${tpl.name}" dipasang — klik Simpan`);
+          setTplData(null);
+        }}
+      />
+    )}
     <Puck
+      key={version}
       config={config}
       data={data}
       onPublish={save}
@@ -127,6 +151,10 @@ export default function EditPage() {
           >
             {saving ? "Menyimpan…" : "Simpan"}
           </button>
+          <button type="button" onClick={() => setTplData(state.data as PageData)}
+            style={{ padding: "8px 12px", border: "1px solid #C9D0DB", borderRadius: 6, background: "#fff", cursor: "pointer" }}>
+            Template
+          </button>
           <Link href="/admin" style={{ padding: "8px 12px", border: "1px solid #C9D0DB", borderRadius: 6 }}>Kembali</Link>
           <a href={`/${page.slug}`} target="_blank" rel="noreferrer" style={{ padding: "8px 12px", border: "1px solid #C9D0DB", borderRadius: 6 }}>
             Lihat halaman
@@ -134,5 +162,6 @@ export default function EditPage() {
         </div>
       )}
     />
+    </>
   );
 }

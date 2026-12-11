@@ -8,6 +8,8 @@ import Link from "next/link";
 import { db } from "@/lib/firebase-client";
 import { useStaff } from "@/components/AdminShell";
 import type { PageDoc, PageType } from "@/lib/types";
+import { applyTemplate, deleteTemplate, listTemplates, type Template } from "@/lib/templates";
+import { initialData } from "@/puck/config";
 
 type Row = PageDoc & { id: string };
 
@@ -22,6 +24,10 @@ export default function PagesList() {
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [type, setType] = useState<PageType>("salvation");
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [tplId, setTplId] = useState(""); // template tersimpan yang dipakai saat membuat halaman (kosong = tidak)
+
+  useEffect(() => { listTemplates().then(setTemplates).catch(() => setTemplates([])); }, []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -61,6 +67,11 @@ export default function PagesList() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+      const tpl = templates.find((t) => t.id === tplId);
+      if (tpl) {
+        // Halaman baru langsung berisi template: seluruh halaman, atau isi bawaan + alurnya.
+        page.puck = JSON.parse(JSON.stringify(applyTemplate(tpl, initialData(page), tpl.scope)));
+      }
       await addDoc(collection(db, "pages"), page);
       setTitle("");
       setSlug("");
@@ -68,6 +79,33 @@ export default function PagesList() {
       setErr(e instanceof Error ? e.message : "Gagal membuat halaman");
     } finally {
       setBusy(false);
+    }
+  };
+
+  // Salin seluruh halaman (isi, tema, tombol & alur) jadi halaman baru berstatus Draft.
+  // Domain dikosongkan supaya tidak bentrok; dashboard halaman baru mulai dari nol.
+  const duplicate = async (r: Row) => {
+    const t = window.prompt("Judul halaman baru:", `${r.title} (salinan)`)?.trim();
+    if (!t) return;
+    const used = new Set(rows?.map((x) => x.slug));
+    const base = slugify(t) || `${r.slug}-salinan`;
+    let s = base;
+    for (let i = 2; used.has(s); i++) s = `${base}-${i}`;
+    setErr(null);
+    try {
+      const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = r;
+      void _id; void _c; void _u;
+      const copy: PageDoc = JSON.parse(JSON.stringify(rest));
+      copy.title = t;
+      copy.slug = s;
+      copy.status = "draft";
+      copy.domains = [];
+      copy.createdBy = user.email ?? "";
+      const pd = copy.puck as { root?: { props?: Record<string, unknown> } } | undefined;
+      if (pd?.root?.props) pd.root.props = { ...pd.root.props, title: t, domains: "" };
+      await addDoc(collection(db, "pages"), { ...copy, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Gagal menduplikat halaman");
     }
   };
 
@@ -96,6 +134,16 @@ export default function PagesList() {
             <option value="salvation">Salvation</option>
             <option value="reshare">Reshare konten</option>
             <option value="kosong">Kosong</option>
+          </select>
+        </label>
+        <label className="flex w-56 flex-col gap-1 text-sm font-semibold">
+          Pakai template tersimpan
+          <select value={tplId} onChange={(e) => setTplId(e.target.value)}
+            className="h-11 rounded-lg border border-slate-300 bg-white px-3 font-normal">
+            <option value="">Tidak</option>
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>{t.name} ({t.scope === "alur" ? "alur" : "halaman"})</option>
+            ))}
           </select>
         </label>
         <button disabled={busy} className="h-11 rounded-lg bg-blue-700 px-5 font-semibold text-white disabled:opacity-60">
@@ -141,6 +189,9 @@ export default function PagesList() {
                     <Link href={`/admin/pages/${r.id}/stats`} className="rounded-lg border border-slate-300 px-4 py-2 font-semibold">
                       Dashboard
                     </Link>
+                    <button onClick={() => duplicate(r)} className="rounded-lg border border-slate-300 px-4 py-2 font-semibold">
+                      Duplikat
+                    </button>
                     <Link href={`/admin/pages/${r.id}/edit`} className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white">
                       Edit
                     </Link>
@@ -151,7 +202,33 @@ export default function PagesList() {
           </tbody>
         </table>
       </div>
-      <p className="text-sm text-slate-500">Klik Edit untuk menyusun halaman dengan drag &amp; drop. Simpan dengan tombol Publish di editor, lalu ubah status ke Live agar tampil ke publik.</p>
+      <p className="text-sm text-slate-500">Klik Edit untuk menyusun halaman dengan drag &amp; drop. Simpan dengan tombol Simpan di editor, lalu ubah status ke Live agar tampil ke publik.</p>
+
+      <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5">
+        <h2 className="text-lg font-semibold">Template tersimpan</h2>
+        {templates.length === 0 ? (
+          <p className="text-sm text-slate-500">Belum ada. Di editor, klik tombol <strong>Template</strong> → Simpan sebagai template.</p>
+        ) : (
+          templates.map((t) => (
+            <div key={t.id} className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 text-sm">
+              <span className="font-semibold">{t.name}</span>
+              <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{t.scope === "alur" ? "Alur setelah tombol" : "Seluruh halaman"}</span>
+              <span className="text-slate-500">{t.createdBy}</span>
+              <div className="flex-1" />
+              <button
+                onClick={async () => {
+                  if (!window.confirm(`Hapus template "${t.name}"?`)) return;
+                  await deleteTemplate(t.id);
+                  setTemplates((x) => x.filter((y) => y.id !== t.id));
+                }}
+                className="rounded-lg border border-red-200 px-3 py-1 font-semibold text-red-700"
+              >
+                Hapus
+              </button>
+            </div>
+          ))
+        )}
+      </section>
     </div>
   );
 }

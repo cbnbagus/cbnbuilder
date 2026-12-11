@@ -30,8 +30,22 @@ export function makeEditorConfig(pageId: string): Config {
       ...c,
       root: {
         ...c.root,
+        // Pengaturan gambar latar hanya muncul kalau "Latar halaman" = Gambar.
+        resolveFields: (data: { props?: Record<string, unknown> }, { fields }: { fields: Record<string, unknown> }) => {
+          if (data.props?.background === "gambar") return fields;
+          const rest = { ...fields };
+          for (const k of ["bgImage", "bgFit", "bgVeil", "bgColor"]) delete rest[k];
+          return rest;
+        },
         fields: {
           ...rootFields,
+          bgImage: {
+            type: "custom",
+            label: "Gambar latar",
+            render: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+              <ImageUploadField pageId={pageId} value={value ?? ""} onChange={onChange} />
+            ),
+          },
           paths: {
             ...pathsField,
             objectFields: Object.fromEntries(

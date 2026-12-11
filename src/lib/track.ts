@@ -4,7 +4,7 @@
 export type TrackType =
   | "view" | "reach_prayer" | "answer_yes" | "answer_notyet" | "ask_wa"
   | "religion" | "willing_yes" | "willing_no" | "submit_form" | "share"
-  | "answer_talk" | "step" | "download" | "link";
+  | "answer_talk" | "step" | "download" | "link" | "button";
 
 const SESSION_KEY = "cbn_sid";
 const SENT_KEY = "cbn_sent";

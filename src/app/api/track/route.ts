@@ -4,7 +4,7 @@ import { adminDb } from "@/lib/firebase-admin";
 const ALLOWED = new Set([
   "view", "reach_prayer", "answer_yes", "answer_notyet", "ask_wa",
   "religion", "willing_yes", "willing_no", "submit_form", "share",
-  "answer_talk", "step", "download", "link",
+  "answer_talk", "step", "download", "link", "button",
 ]);
 const clean = (s?: unknown) =>
   typeof s === "string" ? s.toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 40) : "";

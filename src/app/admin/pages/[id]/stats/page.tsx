@@ -220,6 +220,15 @@ export default function StatsPage() {
                         <span className="flex-none font-mono text-xs text-slate-600">{fmt(v)} · {pct(v, start)}%</span>
                       </div>
                       <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-blue-700" style={{ width: `${pct(v, start)}%` }} /></div>
+                      {sc.items.filter((it) => it.jenis === "tombol").map((it, j) => {
+                        const c = n(`button_${k}_${i + 1}_${j + 1}`);
+                        return (
+                          <div key={j} className="flex justify-between gap-2 pl-4 text-xs text-slate-600">
+                            <span className="truncate">↳ Tombol “{it.tombol || "Tombol"}”</span>
+                            <span className="flex-none font-mono">{fmt(c)} klik · {pct(c, v)}%</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   );
                 })}
@@ -227,6 +236,9 @@ export default function StatsPage() {
             );
           })}
         </div>
+        <p className="mt-4 border-t border-slate-100 pt-3 text-sm text-slate-600">
+          Klik di dalam alur: <strong>{fmt(n("download"))}</strong> download PDF · <strong>{fmt(Object.entries(sum.t).filter(([x]) => x === "link" || x.startsWith("link_")).reduce((a, [, v]) => a + v, 0))}</strong> buka link · <strong>{fmt(askWa)}</strong> chat WhatsApp
+        </p>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">

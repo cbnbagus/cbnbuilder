@@ -1,5 +1,5 @@
 export type ThemeName = "biru" | "merah" | "coklat" | "hijau" | "gradasi";
-export type BackgroundMode = "putih" | "lembut" | "gradasi";
+export type BackgroundMode = "putih" | "lembut" | "gradasi" | "gambar";
 export type PageType = "salvation" | "reshare" | "kosong";
 export type PageStatus = "draft" | "live";
 

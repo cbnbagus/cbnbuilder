@@ -50,6 +50,11 @@ export type RootProps = {
   title: string;
   theme: ThemeName;
   background: BackgroundMode;
+  /** Dipakai bila background = "gambar". */
+  bgImage?: string;
+  bgFit?: "penuh" | "ulang" | "atas";
+  bgVeil?: number; // lapisan putih transparan 0–80 (%) agar teks tetap terbaca
+  bgColor?: string; // warna di bawah gambar (terlihat saat gambar belum termuat / di luar gambar)
   showLogo: "ya" | "tidak";
   /** Alur lama (sebelum ada `paths`), hanya dibaca untuk halaman lama. */
   flow?: Partial<FlowTexts>;
@@ -62,6 +67,31 @@ export type RootProps = {
   gap: number;
   padding: number;
 };
+
+/**
+ * Latar halaman: warna/gradasi dari palet, atau gambar upload (untuk LP anak-anak, dll.).
+ * "penuh" = gambar memenuhi layar dan diam saat di-scroll (lapisan sticky, juga jalan di iPhone).
+ */
+function pageBg(p: Pick<RootProps, "theme" | "background" | "bgImage" | "bgFit" | "bgVeil" | "bgColor">): { page: CSSProperties; layer?: CSSProperties } {
+  const img = (p.bgImage ?? "").trim();
+  if (p.background !== "gambar" || !/^https?:\/\//.test(img)) return { page: { background: pageBackground(p.theme, p.background === "gambar" ? "putih" : p.background) } };
+  const veil = Math.min(80, Math.max(0, Number(p.bgVeil) || 0)) / 100;
+  const url = `url("${img.replace(/"/g, "%22")}")`;
+  const backgroundImage = veil > 0 ? `linear-gradient(rgba(255,255,255,${veil}), rgba(255,255,255,${veil})), ${url}` : url;
+  const backgroundColor = /^#[0-9a-f]{3,8}$/i.test(p.bgColor ?? "") ? p.bgColor : "#FFFFFF";
+  const fit = p.bgFit ?? "penuh";
+  if (fit === "penuh") {
+    return {
+      page: { backgroundColor },
+      layer: { position: "sticky", top: 0, height: "100vh", marginBottom: "-100vh", backgroundImage,
+        backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat", pointerEvents: "none" },
+    };
+  }
+  return {
+    page: { backgroundColor, backgroundImage, backgroundPosition: "top center",
+      backgroundRepeat: fit === "ulang" ? "repeat" : "no-repeat", backgroundSize: fit === "ulang" ? "auto" : "100% auto" },
+  };
+}
 
 type Components = {
   Judul: HeadingProps;
@@ -245,8 +275,21 @@ export const baseConfig: Config<Components, RootProps> = {
           { label: "Putih", value: "putih" },
           { label: "Lembut", value: "lembut" },
           { label: "Gradasi", value: "gradasi" },
+          { label: "Gambar", value: "gambar" },
         ],
       },
+      bgImage: { type: "text", label: "Gambar latar (URL)" },
+      bgFit: {
+        type: "radio",
+        label: "Cara gambar latar ditampilkan",
+        options: [
+          { label: "Penuhi halaman", value: "penuh" },
+          { label: "Ulang (pola)", value: "ulang" },
+          { label: "Di atas saja", value: "atas" },
+        ],
+      },
+      bgVeil: { type: "number", label: "Lapisan putih agar teks terbaca (0–80 %)", min: 0, max: 80 },
+      bgColor: { type: "text", label: "Warna di bawah gambar (mis. #FFF6D6)" },
       showLogo: {
         type: "radio",
         label: "Tampilkan logo",
@@ -277,11 +320,12 @@ export const baseConfig: Config<Components, RootProps> = {
         },
       },
     },
-    defaultProps: { title: "", theme: "biru", background: "putih", showLogo: "ya", waNumber: "", domains: "", width: "hp", gap: 20, padding: 20, flow: DEFAULT_FLOW, formFields: [] },
-    render: ({ children, theme, background, showLogo, width, gap, padding, waNumber, flow, formFields, paths, puck }: RootProps & {
+    defaultProps: { title: "", theme: "biru", background: "putih", showLogo: "ya", bgImage: "", bgFit: "penuh", bgVeil: 0, bgColor: "", waNumber: "", domains: "", width: "hp", gap: 20, padding: 20, flow: DEFAULT_FLOW, formFields: [] },
+    render: ({ children, theme, background, bgImage, bgFit, bgVeil, bgColor, showLogo, width, gap, padding, waNumber, flow, formFields, paths, puck }: RootProps & {
       children: ReactNode; puck?: { isEditing?: boolean; metadata?: { pageId?: string } };
     }) => {
       const t = THEMES[theme] ?? THEMES.biru;
+      const bg = pageBg({ theme, background, bgImage, bgFit, bgVeil, bgColor });
       const maxW = width === "lebar" ? 720 : 480;
       // Di layar lebar: halaman tampil sebagai kolom selebar HP di tengah, latar luar netral.
       const outer: CSSProperties = { minHeight: "100vh", width: "100%", background: "#E9ECF1", display: "flex", justifyContent: "center" };
@@ -290,7 +334,7 @@ export const baseConfig: Config<Components, RootProps> = {
         "--c-dark": t.dark,
         "--c-text": t.text,
         "--c-panel": t.panel,
-        background: pageBackground(theme, background),
+        ...bg.page,
         width: "100%",
         maxWidth: maxW,
         minHeight: "100vh",
@@ -305,9 +349,10 @@ export const baseConfig: Config<Components, RootProps> = {
           {/* React memindahkan stylesheet ini ke <head>; font hanya diunduh bila dipakai. */}
           <link rel="stylesheet" href={GOOGLE_FONTS_URL} precedence="default" />
           <style href="cbn-rich" precedence="default">{RICH_CSS}</style>
+          {bg.layer && <div aria-hidden="true" style={bg.layer} />}
           <div
             className="cbn-flow"
-            style={{ padding: `28px ${pad}px 48px`, display: "flex", flexDirection: "column", gap: "var(--cbn-gap)",
+            style={{ position: "relative", padding: `28px ${pad}px 48px`, display: "flex", flexDirection: "column", gap: "var(--cbn-gap)",
               ["--cbn-gap" as string]: `${typeof gap === "number" ? gap : 20}px` }}
           >
             {showLogo !== "tidak" && (
@@ -326,7 +371,7 @@ export const baseConfig: Config<Components, RootProps> = {
               pageId={puck.metadata.pageId}
               paths={cleanPaths(paths) ?? legacyPaths(withFlowDefaults(flow), cleanFormFields(formFields))}
               waNumber={waNumber ?? ""}
-              pageBg={pageBackground(theme, background)}
+              pageBg={background === "gambar" ? (bgColor || "#FFFFFF") : pageBackground(theme, background)}
             />
           )}
         </div>
