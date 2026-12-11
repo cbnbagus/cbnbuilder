@@ -5,27 +5,26 @@ import { baseConfig } from "./config";
 import { ImageUploadField } from "./ImageUploadField";
 import { ColorField } from "./ColorField";
 import { RichMenu } from "./RichMenu";
+import { ScreenItemsField } from "./ScreenItemsField";
+import type { StepItem } from "@/lib/paths";
 
 /** Konfigurasi editor = konfigurasi dasar + field yang hanya berjalan di browser. */
 export function makeEditorConfig(pageId: string): Config {
     const c = baseConfig as Config;
-    // Field "Link" di setiap item alur bisa upload gambar / PDF.
     type AnyField = { type: string; objectFields?: Record<string, AnyField>; arrayFields?: Record<string, AnyField> } & Record<string, unknown>;
     const rootFields = (c.root?.fields ?? {}) as Record<string, AnyField>;
     const pathsField = rootFields.paths;
-    const upload: AnyField = {
+    // Isi setiap layar: daftar centang + pengaturan per item (lihat ScreenItemsField).
+    const itemsField: AnyField = {
       type: "custom",
-      label: "Gambar / video / PDF / link / nomor WA",
-      render: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-        <ImageUploadField pageId={pageId} value={value} onChange={onChange} allowPdf />
+      label: "Isi layar",
+      render: ({ value, onChange }: { value: StepItem[]; onChange: (v: StepItem[]) => void }) => (
+        <ScreenItemsField pageId={pageId} value={value} onChange={onChange} />
       ),
     };
     const withUpload = (screens: AnyField): AnyField => ({
       ...screens,
-      arrayFields: {
-        ...screens.arrayFields,
-        items: { ...screens.arrayFields!.items, arrayFields: { ...screens.arrayFields!.items.arrayFields, url: upload } },
-      },
+      arrayFields: { ...screens.arrayFields, items: itemsField },
     });
     return {
       ...c,

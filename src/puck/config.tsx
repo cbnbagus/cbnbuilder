@@ -200,7 +200,10 @@ function screensField(label: string) {
       tombolLanjut: { type: "text" as const, label: "Tulisan tombol lanjut (kosong = Lanjut / Tutup)" },
     },
     defaultItemProps: { judul: "", tombolLanjut: "", items: [blankItem("teks")] } as Screen,
-    getItemSummary: (sc: Screen, i?: number) => `Layar ${(i ?? 0) + 1}${sc.judul ? ` · ${sc.judul.slice(0, 30)}` : ""}`,
+    getItemSummary: (sc: Screen, i?: number) => {
+      const isi = sc.judul || (sc.items ?? []).map((it) => (KIND_LABEL[it.jenis] ?? "").replace("Form: ", "").split(" (")[0]).join(", ");
+      return `Layar ${(i ?? 0) + 1}${isi ? ` · ${isi.slice(0, 40)}` : ""}`;
+    },
   };
 }
 
