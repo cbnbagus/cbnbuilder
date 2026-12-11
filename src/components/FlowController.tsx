@@ -36,6 +36,7 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [message, setMessage] = useState<string | null>(null); // pesan dari tombol custom
 
   const screens: Screen[] = path ? paths[path] : [];
   const screen = screens[idx];
@@ -48,8 +49,9 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
     setPath(p);
     setIdx(0);
     setErr(null);
+    setMessage(null);
   };
-  const close = () => setPath(null);
+  const close = () => { setPath(null); setMessage(null); };
 
   // Klik tombol utama di halaman.
   useEffect(() => {
@@ -181,6 +183,28 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
     setIdx(n - 1);
   };
 
+  /** Tombol custom di dalam layar. */
+  const customButton = (it: StepItem) => {
+    track(pageId, "link", `tombol_${idx + 1}`);
+    setErr(null);
+    switch (it.aksi) {
+      case "lanjut": return void go(idx + 2);
+      case "layar": {
+        const n = Number(it.lompat) || 0;
+        if (n < 1 || n > screens.length) return close();
+        return setIdx(n - 1);
+      }
+      case "pesan": return setMessage(it.pesan || "Terima kasih.");
+      case "wa": {
+        const num = it.url || waNumber;
+        if (normalizeWa(num).length >= 10) window.open(waLink(num, it.pesan), "_blank", "noopener");
+        return;
+      }
+      case "link": if (it.url) window.open(it.url, "_blank", "noopener"); return;
+      default: return close();
+    }
+  };
+
   const share = async (channel: ShareChannel, caption: string) => {
     track(pageId, "share", channel);
     if (channel === "salin") {
@@ -202,7 +226,14 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
 
   const yesNo = screen.items.find((it) => it.jenis === "yatidak");
   const isLast = idx === screens.length - 1;
-  const nextLabel = screen.tombolLanjut || (isLast ? "Tutup" : "Lanjut");
+  const hasInputs = screen.items.some((it) => INPUT_KINDS.has(it.jenis) || it.jenis === "kesaksian");
+  const nextLabel = screen.tombolLanjut || (hasInputs ? "Kirim" : isLast ? "Tutup" : "Lanjut");
+  const showNext = !yesNo && screen.tampilLanjut !== "tidak";
+  // Tombol custom yang berada paling bawah tampil SETELAH tombol utama (mis. Kirim, lalu "Tidak, saya belum siap").
+  let tailStart = screen.items.length;
+  while (tailStart > 0 && screen.items[tailStart - 1].jenis === "tombol") tailStart--;
+  const body = screen.items.slice(0, tailStart);
+  const tail = screen.items.slice(tailStart);
   const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   const renderItem = (it: StepItem, i: number) => {
@@ -346,6 +377,16 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
           <a key={key} href={it.url} target="_blank" rel="noreferrer" download style={{ ...S.base, background: "var(--c-dark)", color: "#fff" }}
             onClick={() => track(pageId, "download")}>{it.tombol || "Download PDF"}</a>
         ) : null;
+      case "tombol": {
+        const look = it.bentuk === "garis"
+          ? { border: "2px solid var(--c-text)", color: "var(--c-text)", background: "#fff" }
+          : it.bentuk === "hijau" ? { border: 0, background: "#17753F", color: "#fff" } : { border: 0, background: "var(--c-primary)", color: "#fff" };
+        return (
+          <button key={key} type="button" disabled={busy} onClick={() => customButton(it)} style={{ ...S.base, ...look }}>
+            {it.tombol || "Tombol"}
+          </button>
+        );
+      }
       case "link":
         return it.url ? (
           <a key={key} href={it.url} target="_blank" rel="noreferrer" style={{ ...S.base, border: "2px solid var(--c-text)", color: "var(--c-text)", background: "#fff" }}
@@ -366,17 +407,28 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
           <button type="button" aria-label="Tutup" onClick={close} style={S.close}>×</button>
         </div>
 
-        {screen.judul && <h2 style={S.h}>{screen.judul}</h2>}
-        {screen.items.map(renderItem)}
+        {message ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 18, paddingTop: 24 }}>
+            <p style={{ ...S.box, fontWeight: 600, margin: 0 }}>{message}</p>
+            <button type="button" onClick={close} style={S.primary}>Tutup</button>
+          </div>
+        ) : (
+          <>
+            {screen.judul && <h2 style={S.h}>{screen.judul}</h2>}
+            {body.map(renderItem)}
+          </>
+        )}
 
-        {err && <p role="alert" style={{ margin: 0, color: "#B42318", fontSize: 14 }}>{err}</p>}
+        {err && !message && <p role="alert" style={{ margin: 0, color: "#B42318", fontSize: 14 }}>{err}</p>}
 
-        {/* Layar dengan pertanyaan YA/TIDAK berpindah lewat jawaban itu; layar lain lewat tombol Lanjut. */}
-        {!yesNo && (
+        {/* Layar dengan YA/TIDAK berpindah lewat jawaban itu; layar lain lewat tombol utama (bisa disembunyikan). */}
+        {showNext && !message && (
           <button type="button" disabled={busy} onClick={() => void go(idx + 2)} style={{ ...S.primary, opacity: busy ? 0.6 : 1 }}>
             {busy ? "Mengirim…" : nextLabel}
           </button>
         )}
+
+        {!message && tail.map((it, i) => renderItem(it, tailStart + i))}
       </div>
     </div>
   );

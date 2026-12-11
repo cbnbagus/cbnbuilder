@@ -4,7 +4,7 @@ import { THEMES, pageBackground } from "@/lib/themes";
 import { RICH_CSS, RICH_EXTENSIONS } from "./rich";
 import FlowController from "@/components/FlowController";
 import { DEFAULT_FLOW, cleanFormFields, withFlowDefaults, type FlowTexts, type FormField } from "@/lib/flow";
-import { ITEM_KINDS, blankItem, cleanPaths, legacyPaths, type Paths, type Screen, type StepItem } from "@/lib/paths";
+import { BUTTON_ACTIONS, ITEM_KINDS, blankItem, cleanPaths, legacyPaths, type Paths, type Screen, type StepItem } from "@/lib/paths";
 import { waLink } from "@/lib/wa";
 import { youtubeEmbed } from "@/lib/youtube";
 import type { BackgroundMode, Block, ThemeName } from "@/lib/types";
@@ -180,6 +180,16 @@ const itemFields = {
   tombol2: { type: "text" as const, label: "Tulisan tombol TIDAK (jenis YA/TIDAK)" },
   lompat: { type: "number" as const, label: "Jika TIDAK, lompat ke layar nomor (0 = tutup)", min: 0, max: 20 },
   pesan: { type: "textarea" as const, label: "Pesan awal WA · caption share" },
+  aksi: { type: "select" as const, label: "Aksi tombol custom", options: BUTTON_ACTIONS },
+  bentuk: {
+    type: "radio" as const,
+    label: "Bentuk tombol custom",
+    options: [
+      { label: "Penuh", value: "penuh" },
+      { label: "Garis", value: "garis" },
+      { label: "Hijau", value: "hijau" },
+    ],
+  },
 };
 const KIND_LABEL = Object.fromEntries(ITEM_KINDS.map((k) => [k.value, k.label]));
 
@@ -197,9 +207,17 @@ function screensField(label: string) {
         getItemSummary: (it: StepItem) =>
           `${(KIND_LABEL[it.jenis] ?? it.jenis).split(" (")[0]}${it.teks ? ` · ${it.teks.slice(0, 28)}` : ""}`,
       },
-      tombolLanjut: { type: "text" as const, label: "Tulisan tombol lanjut (kosong = Lanjut / Tutup)" },
+      tombolLanjut: { type: "text" as const, label: "Tulisan tombol utama di bawah (kosong = Lanjut / Kirim / Tutup)" },
+      tampilLanjut: {
+        type: "radio" as const,
+        label: "Tampilkan tombol utama di bawah",
+        options: [
+          { label: "Ya", value: "ya" },
+          { label: "Tidak (pakai tombol custom saja)", value: "tidak" },
+        ],
+      },
     },
-    defaultItemProps: { judul: "", tombolLanjut: "", items: [blankItem("teks")] } as Screen,
+    defaultItemProps: { judul: "", tombolLanjut: "", tampilLanjut: "ya", items: [blankItem("teks")] } as Screen,
     getItemSummary: (sc: Screen, i?: number) => {
       const isi = sc.judul || (sc.items ?? []).map((it) => (KIND_LABEL[it.jenis] ?? "").replace("Form: ", "").split(" (")[0]).join(", ");
       return `Layar ${(i ?? 0) + 1}${isi ? ` · ${isi.slice(0, 40)}` : ""}`;

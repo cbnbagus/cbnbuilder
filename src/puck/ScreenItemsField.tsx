@@ -1,13 +1,13 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { ITEM_KINDS, blankItem, type ItemKind, type StepItem } from "@/lib/paths";
+import { BUTTON_ACTIONS, ITEM_KINDS, blankItem, type ItemKind, type StepItem } from "@/lib/paths";
 import { ImageUploadField } from "./ImageUploadField";
 
 /** Urutan yang ditawarkan di daftar centang (dari atas ke bawah layar). */
 const ORDER: ItemKind[] = [
   "teks", "gambar", "agama", "pilihan", "nama", "usia", "kota", "isian", "wa",
-  "persetujuan", "kesaksian", "yatidak", "pdf", "tombolwa", "link", "share",
+  "persetujuan", "kesaksian", "yatidak", "pdf", "tombolwa", "link", "share", "tombol",
 ];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const LABEL = Object.fromEntries(ITEM_KINDS.map((k) => [k.value, cap(k.label.replace("Form: ", ""))])) as Record<ItemKind, string>;
@@ -26,6 +26,7 @@ const STARTER: Partial<Record<ItemKind, Partial<StepItem>>> = {
   tombolwa: { tombol: "Chat via WhatsApp", pesan: "Halo, saya ingin bertanya." },
   link: { tombol: "Buka link" },
   share: { teks: "Jadilah berkat hari ini", tombol: "Bagikan ke teman dan keluargamu." },
+  tombol: { tombol: "Tulisan tombol", aksi: "pesan", bentuk: "garis", pesan: "Tuhan memberkati perjalanan iman Anda." },
 };
 
 /**
@@ -49,6 +50,7 @@ export function ScreenItemsField({ pageId, value, onChange }: {
     onChange(next);
   };
   const addText = () => onChange([...items, blankItem("teks")]);
+  const addButton = () => onChange([...items, blankItem("tombol", STARTER.tombol)]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -80,7 +82,10 @@ export function ScreenItemsField({ pageId, value, onChange }: {
         </div>
       ))}
 
-      <button type="button" onClick={addText} style={{ ...ctl, height: 34, cursor: "pointer", fontWeight: 600 }}>+ Tambah teks lagi</button>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        <button type="button" onClick={addText} style={{ ...ctl, height: 34, cursor: "pointer", fontWeight: 600 }}>+ Tambah teks</button>
+        <button type="button" onClick={addButton} style={{ ...ctl, height: 34, cursor: "pointer", fontWeight: 600 }}>+ Tambah tombol</button>
+      </div>
     </div>
   );
 }
@@ -155,6 +160,32 @@ function ItemSettings({ pageId, it, set }: { pageId: string; it: StepItem; set: 
       return (<>{t("Tulisan tombol", "tombol")}{t("Pesan awal WA", "pesan", true)}{t("Nomor khusus (kosong = nomor tim)", "url")}</>);
     case "link":
       return (<>{t("Tulisan tombol", "tombol")}{t("Alamat link", "url", false, "https://…")}</>);
+    case "tombol":
+      return (
+        <>
+          {t("Tulisan tombol", "tombol")}
+          <Row label="Bentuk">
+            <select value={it.bentuk} onChange={(e) => set({ bentuk: e.target.value as StepItem["bentuk"] })} style={ctl}>
+              <option value="penuh">Penuh (warna tema)</option>
+              <option value="garis">Garis</option>
+              <option value="hijau">Hijau (WhatsApp)</option>
+            </select>
+          </Row>
+          <Row label="Saat diklik">
+            <select value={it.aksi} onChange={(e) => set({ aksi: e.target.value as StepItem["aksi"] })} style={ctl}>
+              {BUTTON_ACTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+            </select>
+          </Row>
+          {it.aksi === "layar" && (
+            <Row label="Lompat ke layar nomor">
+              <input type="number" min={1} max={20} value={it.lompat || 1} onChange={(e) => set({ lompat: Number(e.target.value) || 1 })} style={ctl} />
+            </Row>
+          )}
+          {it.aksi === "pesan" && t("Pesan yang muncul", "pesan", true)}
+          {it.aksi === "wa" && (<>{t("Nomor WA (kosong = nomor tim)", "url", false, "62812…")}{t("Pesan awal WA", "pesan", true)}</>)}
+          {it.aksi === "link" && t("Alamat link", "url", false, "https://…")}
+        </>
+      );
     case "share":
       return (
         <>

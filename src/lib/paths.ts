@@ -11,7 +11,7 @@ export const PATH_EVENT: Record<PathKey, "answer_yes" | "answer_notyet" | "answe
 
 export type ItemKind =
   | "teks" | "gambar" | "agama" | "pilihan" | "nama" | "wa" | "usia" | "kota" | "isian"
-  | "persetujuan" | "kesaksian" | "yatidak" | "share" | "tombolwa" | "pdf" | "link";
+  | "persetujuan" | "kesaksian" | "yatidak" | "share" | "tombolwa" | "pdf" | "link" | "tombol";
 
 export const ITEM_KINDS: { value: ItemKind; label: string }[] = [
   { value: "teks", label: "Teks (tulisan dari tim)" },
@@ -30,6 +30,7 @@ export const ITEM_KINDS: { value: ItemKind; label: string }[] = [
   { value: "tombolwa", label: "Tombol kirim WA" },
   { value: "pdf", label: "Download PDF" },
   { value: "link", label: "Tombol link (website / grup WA)" },
+  { value: "tombol", label: "Tombol custom (aksi bebas)" },
 ];
 
 /** Satu item di dalam layar. Tidak semua kolom dipakai oleh setiap jenis. */
@@ -44,13 +45,26 @@ export type StepItem = {
   lompat: number; // YA/TIDAK: bila TIDAK, lompat ke layar nomor ini (0 = tutup)
   pesan: string; // pesan awal WA / caption share
   gaya: "biasa" | "judul" | "kotak"; // tampilan teks
+  /** Tombol custom: apa yang terjadi saat diklik. */
+  aksi: "lanjut" | "layar" | "pesan" | "wa" | "link" | "tutup";
+  bentuk: "penuh" | "garis" | "hijau";
 };
 
-export type Screen = { judul: string; tombolLanjut: string; items: StepItem[] };
+export const BUTTON_ACTIONS: { value: StepItem["aksi"]; label: string }[] = [
+  { value: "lanjut", label: "Kirim isian & lanjut ke layar berikutnya" },
+  { value: "layar", label: "Lompat ke layar nomor…" },
+  { value: "pesan", label: "Tampilkan pesan (lalu tutup)" },
+  { value: "wa", label: "Buka WhatsApp (nomor & pesan)" },
+  { value: "link", label: "Buka link / website" },
+  { value: "tutup", label: "Tutup alur" },
+];
+
+export type Screen = { judul: string; tombolLanjut: string; tampilLanjut?: "ya" | "tidak"; items: StepItem[] };
 export type Paths = Record<PathKey, Screen[]>;
 
 export const blankItem = (jenis: ItemKind, over: Partial<StepItem> = {}): StepItem => ({
-  jenis, teks: "", pilihan: "", wajib: "ya", url: "", tombol: "", tombol2: "", lompat: 0, pesan: "", gaya: "biasa", ...over,
+  jenis, teks: "", pilihan: "", wajib: "ya", url: "", tombol: "", tombol2: "", lompat: 0, pesan: "", gaya: "biasa",
+  aksi: "lanjut", bentuk: "penuh", ...over,
 });
 
 const KIND_SET = new Set(ITEM_KINDS.map((k) => k.value));
@@ -66,6 +80,7 @@ export function cleanPaths(p: unknown): Paths | null {
     out[key] = screens.slice(0, 20).map((s) => ({
       judul: typeof s?.judul === "string" ? s.judul : "",
       tombolLanjut: typeof s?.tombolLanjut === "string" ? s.tombolLanjut : "",
+      tampilLanjut: s?.tampilLanjut === "tidak" ? "tidak" : "ya",
       items: (Array.isArray(s?.items) ? s.items : [])
         .filter((it) => it && KIND_SET.has((it as StepItem).jenis))
         .slice(0, 20)
