@@ -9,25 +9,35 @@ import { RichMenu } from "./RichMenu";
 /** Konfigurasi editor = konfigurasi dasar + field yang hanya berjalan di browser. */
 export function makeEditorConfig(pageId: string): Config {
     const c = baseConfig as Config;
-    const rootFields = (c.root?.fields ?? {}) as Record<string, { type: string; objectFields?: Record<string, unknown> }>;
+    // Field "Link" di setiap item alur bisa upload gambar / PDF.
+    type AnyField = { type: string; objectFields?: Record<string, AnyField>; arrayFields?: Record<string, AnyField> } & Record<string, unknown>;
+    const rootFields = (c.root?.fields ?? {}) as Record<string, AnyField>;
+    const pathsField = rootFields.paths;
+    const upload: AnyField = {
+      type: "custom",
+      label: "Gambar / video / PDF / link / nomor WA",
+      render: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+        <ImageUploadField pageId={pageId} value={value} onChange={onChange} allowPdf />
+      ),
+    };
+    const withUpload = (screens: AnyField): AnyField => ({
+      ...screens,
+      arrayFields: {
+        ...screens.arrayFields,
+        items: { ...screens.arrayFields!.items, arrayFields: { ...screens.arrayFields!.items.arrayFields, url: upload } },
+      },
+    });
     return {
       ...c,
       root: {
         ...c.root,
         fields: {
           ...rootFields,
-          flow: {
-            ...rootFields.flow,
-            objectFields: {
-              ...rootFields.flow?.objectFields,
-              shareImage: {
-                type: "custom",
-                label: "Gambar untuk dibagikan",
-                render: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-                  <ImageUploadField pageId={pageId} value={value} onChange={onChange} />
-                ),
-              },
-            },
+          paths: {
+            ...pathsField,
+            objectFields: Object.fromEntries(
+              Object.entries(pathsField?.objectFields ?? {}).map(([k, v]) => [k, withUpload(v)]),
+            ),
           },
         },
       },

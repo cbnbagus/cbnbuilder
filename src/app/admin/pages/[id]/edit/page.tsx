@@ -9,6 +9,8 @@ import { doc, getDoc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase-client";
 import { initialData, type PageData, type RootProps } from "@/puck/config";
 import { makeEditorConfig } from "@/puck/editorConfig";
+import { cleanPaths, legacyPaths } from "@/lib/paths";
+import { cleanFormFields, withFlowDefaults } from "@/lib/flow";
 import type { PageDoc } from "@/lib/types";
 
 const VIEWPORTS = [
@@ -41,7 +43,13 @@ export default function EditPage() {
       if (!snap.exists()) return setStatus("Halaman tidak ditemukan.");
       const p = snap.data() as PageDoc;
       setPage(p);
-      setData((p.puck as PageData | undefined) ?? initialData(p));
+      const d = (p.puck as PageData | undefined) ?? initialData(p);
+      // Halaman lama: tampilkan alur lama sebagai isi awal "Alur setelah tombol".
+      const r = (d.root.props ?? {}) as RootProps;
+      if (!cleanPaths(r.paths)) {
+        d.root.props = { ...r, paths: legacyPaths(withFlowDefaults(r.flow), cleanFormFields(r.formFields)) };
+      }
+      setData(d);
     });
   }, [id]);
 

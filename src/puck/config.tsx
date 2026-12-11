@@ -3,7 +3,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { THEMES, pageBackground } from "@/lib/themes";
 import { RICH_CSS, RICH_EXTENSIONS } from "./rich";
 import FlowController from "@/components/FlowController";
-import { DEFAULT_FLOW, withFlowDefaults, type FlowTexts } from "@/lib/flow";
+import { DEFAULT_FLOW, cleanFormFields, withFlowDefaults, type FlowTexts, type FormField } from "@/lib/flow";
+import { ITEM_KINDS, blankItem, cleanPaths, legacyPaths, type Paths, type Screen, type StepItem } from "@/lib/paths";
 import { waLink } from "@/lib/wa";
 import { youtubeEmbed } from "@/lib/youtube";
 import type { BackgroundMode, Block, ThemeName } from "@/lib/types";
@@ -20,7 +21,7 @@ type TextProps = { text: ReactNode } & Typo;
 type ImageProps = { src: string; alt: string; width: "full" | "medium" | "small"; rounded: "ya" | "tidak" };
 type VideoProps = { url: string };
 type DividerProps = { spacing: number };
-type ButtonAction = "link" | "wa" | "ya" | "belum";
+type ButtonAction = "link" | "wa" | "ya" | "belum" | "ngobrol";
 type ButtonProps = {
   label: string;
   action: ButtonAction;
@@ -50,7 +51,11 @@ export type RootProps = {
   theme: ThemeName;
   background: BackgroundMode;
   showLogo: "ya" | "tidak";
-  flow: Partial<FlowTexts>;
+  /** Alur lama (sebelum ada `paths`), hanya dibaca untuk halaman lama. */
+  flow?: Partial<FlowTexts>;
+  formFields?: FormField[];
+  /** Alur per tombol utama. Kosong = alur lama dari `flow` + `formFields`. */
+  paths?: Partial<Paths>;
   waNumber: string;
   domains: string;
   width: "hp" | "lebar";
@@ -155,6 +160,50 @@ const justify = (a: Align) => (a === "left" ? "flex-start" : a === "right" ? "fl
 
 export { youtubeEmbed } from "@/lib/youtube";
 
+/* ---------- Field editor untuk alur per tombol ---------- */
+const itemFields = {
+  jenis: { type: "select" as const, label: "Jenis", options: ITEM_KINDS },
+  teks: { type: "textarea" as const, label: "Teks / pertanyaan / label kolom" },
+  gaya: {
+    type: "radio" as const,
+    label: "Tampilan teks (jenis Teks)",
+    options: [
+      { label: "Biasa", value: "biasa" },
+      { label: "Judul", value: "judul" },
+      { label: "Kotak warna", value: "kotak" },
+    ],
+  },
+  pilihan: { type: "text" as const, label: "Pilihan, pisahkan koma (agama, pilihan ganda, isian)" },
+  wajib: { type: "radio" as const, label: "Wajib diisi", options: [{ label: "Ya", value: "ya" }, { label: "Tidak", value: "tidak" }] },
+  url: { type: "text" as const, label: "Link: gambar / video YouTube / PDF / website / nomor WA khusus" },
+  tombol: { type: "text" as const, label: "Tulisan tombol (YA, WA, PDF, link) · teks ajakan (share)" },
+  tombol2: { type: "text" as const, label: "Tulisan tombol TIDAK (jenis YA/TIDAK)" },
+  lompat: { type: "number" as const, label: "Jika TIDAK, lompat ke layar nomor (0 = tutup)", min: 0, max: 20 },
+  pesan: { type: "textarea" as const, label: "Pesan awal WA · caption share" },
+};
+const KIND_LABEL = Object.fromEntries(ITEM_KINDS.map((k) => [k.value, k.label]));
+
+function screensField(label: string) {
+  return {
+    type: "array" as const,
+    label,
+    arrayFields: {
+      judul: { type: "text" as const, label: "Judul layar (boleh kosong)" },
+      items: {
+        type: "array" as const,
+        label: "Isi layar (urutan dari atas)",
+        arrayFields: itemFields,
+        defaultItemProps: blankItem("teks"),
+        getItemSummary: (it: StepItem) =>
+          `${(KIND_LABEL[it.jenis] ?? it.jenis).split(" (")[0]}${it.teks ? ` · ${it.teks.slice(0, 28)}` : ""}`,
+      },
+      tombolLanjut: { type: "text" as const, label: "Tulisan tombol lanjut (kosong = Lanjut / Tutup)" },
+    },
+    defaultItemProps: { judul: "", tombolLanjut: "", items: [blankItem("teks")] } as Screen,
+    getItemSummary: (sc: Screen, i?: number) => `Layar ${(i ?? 0) + 1}${sc.judul ? ` · ${sc.judul.slice(0, 30)}` : ""}`,
+  };
+}
+
 /**
  * Konfigurasi blok. Field gambar di sini berupa input URL biasa;
  * editor (client) menggantinya dengan field upload ke Firebase Storage.
@@ -197,36 +246,18 @@ export const baseConfig: Config<Components, RootProps> = {
       gap: { type: "number", label: "Jarak antar blok (px)", min: 0, max: 64 },
       waNumber: { type: "text", label: "Nomor WhatsApp tim (62…)" },
       domains: { type: "text", label: "Domain campaign (pisahkan koma)" },
-      flow: {
+      paths: {
         type: "object",
-        label: "Teks alur salvation (setelah tombol YA / BELUM)",
+        label: "Alur setelah tombol (YA / BELUM / MAU NGOBROL DULU)",
         objectFields: {
-          congrats: { type: "textarea", label: "Ucapan selamat (setelah YA)" },
-          religionQuestion: { type: "text", label: "Pertanyaan agama" },
-          religions: { type: "text", label: "Pilihan agama (pisahkan koma)" },
-          followupQuestion: { type: "textarea", label: "Pertanyaan sebelum form nama & WA (bersedia berbagi data)" },
-          followupNote: { type: "textarea", label: "Keterangan tambahan di bawah pertanyaan (boleh kosong)" },
-          followupYes: { type: "text", label: "Tulisan tombol YA" },
-          followupNo: { type: "text", label: "Tulisan tombol TIDAK" },
-          notyetTitle: { type: "text", label: "Judul untuk jawaban BELUM" },
-          notyetText: { type: "textarea", label: "Teks untuk jawaban BELUM" },
-          contactTitle: { type: "text", label: "Judul form nama & WA" },
-          privacyNote: { type: "textarea", label: "Catatan privasi di form" },
-          thanksTitle: { type: "text", label: "Judul terima kasih" },
-          thanksText: { type: "textarea", label: "Teks terima kasih" },
-          waMessage: { type: "textarea", label: "Pesan awal WA untuk “Tanya dulu”" },
-          testimonyQuestion: { type: "textarea", label: "Pertanyaan kesaksian (setelah YA)" },
-          testimonyNote: { type: "textarea", label: "Keterangan di bawah pertanyaan kesaksian" },
-          shareTitle: { type: "text", label: "Judul ajakan membagikan" },
-          shareText: { type: "textarea", label: "Teks ajakan membagikan" },
-          shareImage: { type: "text", label: "Gambar untuk dibagikan (URL)" },
-          shareVideo: { type: "text", label: "Atau video YouTube untuk dibagikan (link)" },
-          shareCaption: { type: "textarea", label: "Caption yang ikut terkirim saat dibagikan" },
+          ya: screensField("Jalur tombol YA"),
+          belum: screensField("Jalur tombol BELUM"),
+          ngobrol: screensField("Jalur tombol MAU NGOBROL DULU"),
         },
       },
     },
-    defaultProps: { title: "", theme: "biru", background: "putih", showLogo: "ya", waNumber: "", domains: "", width: "hp", gap: 20, padding: 20, flow: DEFAULT_FLOW },
-    render: ({ children, theme, background, showLogo, width, gap, padding, waNumber, flow, puck }: RootProps & {
+    defaultProps: { title: "", theme: "biru", background: "putih", showLogo: "ya", waNumber: "", domains: "", width: "hp", gap: 20, padding: 20, flow: DEFAULT_FLOW, formFields: [] },
+    render: ({ children, theme, background, showLogo, width, gap, padding, waNumber, flow, formFields, paths, puck }: RootProps & {
       children: ReactNode; puck?: { isEditing?: boolean; metadata?: { pageId?: string } };
     }) => {
       const t = THEMES[theme] ?? THEMES.biru;
@@ -272,9 +303,9 @@ export const baseConfig: Config<Components, RootProps> = {
           {!puck?.isEditing && puck?.metadata?.pageId && (
             <FlowController
               pageId={puck.metadata.pageId}
-              texts={withFlowDefaults(flow)}
+              paths={cleanPaths(paths) ?? legacyPaths(withFlowDefaults(flow), cleanFormFields(formFields))}
               waNumber={waNumber ?? ""}
-              pageBg={pageBackground(theme, background) === "#FFFFFF" ? "#FFFFFF" : pageBackground(theme, background)}
+              pageBg={pageBackground(theme, background)}
             />
           )}
         </div>
@@ -380,6 +411,7 @@ export const baseConfig: Config<Components, RootProps> = {
           options: [
             { label: "Alur salvation: jawaban YA (berdoa terima Yesus)", value: "ya" },
             { label: "Alur salvation: jawaban BELUM", value: "belum" },
+            { label: "Alur salvation: MAU NGOBROL DULU", value: "ngobrol" },
             { label: "WhatsApp", value: "wa" },
             { label: "Link / website", value: "link" },
           ],
@@ -544,6 +576,7 @@ export function initialData(page: { title: string; theme?: ThemeName; background
         gap: 20,
         padding: 20,
         flow: DEFAULT_FLOW,
+        formFields: [],
       },
     },
     content,

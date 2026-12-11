@@ -6,11 +6,15 @@ import { useParams } from "next/navigation";
 import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase-client";
 import type { PageDoc } from "@/lib/types";
+import { PATH_LABEL, cleanPaths, legacyPaths, type PathKey, type Paths } from "@/lib/paths";
+import { cleanFormFields, withFlowDefaults } from "@/lib/flow";
+import type { RootProps } from "@/puck/config";
 
 type Daily = Record<string, unknown> & { src?: Record<string, Record<string, number>> };
 type Lead = {
-  id: string; nama: string; wa: string; answer: "YA" | "BELUM"; agama: string | null; status: string;
+  id: string; nama: string; wa: string; answer: "YA" | "BELUM" | "NGOBROL"; agama: string | null; status: string;
   utm?: { source?: string; campaign?: string | null }; createdAt?: { toDate: () => Date };
+  extra?: Record<string, string>;
 };
 type Range = "7" | "30" | "all" | "custom";
 
@@ -81,6 +85,13 @@ export default function StatsPage() {
 
   const n = (k: string) => sum.t[k] ?? 0;
   const view = n("view"), reach = n("reach_prayer"), yes = n("answer_yes"), notyet = n("answer_notyet"), askWa = n("ask_wa");
+  const talk = n("answer_talk");
+
+  // Susunan layar tiap jalur (dari editor) untuk kartu "Alur per tombol".
+  const paths: Paths = (() => {
+    const r = ((page?.puck as { root?: { props?: RootProps } } | undefined)?.root?.props ?? {}) as RootProps;
+    return cleanPaths(r.paths) ?? legacyPaths(withFlowDefaults(r.flow), cleanFormFields(r.formFields));
+  })();
   const answered = yes + notyet;
   const willingYes = n("willing_yes"), willingNo = n("willing_no"), submitted = n("submit_form");
   const religions = Object.entries(sum.t)
@@ -116,18 +127,21 @@ export default function StatsPage() {
     if (d && (d < start || d > end)) return false;
     if (statusFilter !== "semua" && l.status !== statusFilter) return false;
     const q = search.trim().toLowerCase();
-    return !q || l.nama.toLowerCase().includes(q) || l.wa.includes(q.replace(/\D/g, "") || "~");
+    return !q || (l.nama ?? "").toLowerCase().includes(q) || (l.wa ?? "").includes(q.replace(/\D/g, "") || "~");
   });
+
+  // Kolom tambahan dari form (mis. Usia) = gabungan semua kolom yang pernah diisi.
+  const extraCols = [...new Set(leads.flatMap((l) => Object.keys(l.extra ?? {})))];
 
   const setStatus = (l: Lead, status: string) =>
     updateDoc(doc(db, "pages", id, "leads", l.id), { status, updatedAt: serverTimestamp() }).catch((e) => setErr(e.message));
 
   const exportCsv = () => {
-    const rows = [["Waktu", "Nama", "WhatsApp", "Jawaban", "Agama", "Sumber", "Campaign", "Status"]];
+    const rows = [["Waktu", "Nama", ...extraCols, "WhatsApp", "Jawaban", "Agama", "Sumber", "Campaign", "Status"]];
     for (const l of leadsInRange) {
       rows.push([
         l.createdAt ? l.createdAt.toDate().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "",
-        l.nama, l.wa, l.answer, l.agama ?? "", l.utm?.source ?? "", l.utm?.campaign ?? "", l.status,
+        l.nama ?? "", ...extraCols.map((c) => l.extra?.[c] ?? ""), l.wa ?? "", l.answer, l.agama ?? "", l.utm?.source ?? "", l.utm?.campaign ?? "", l.status,
       ]);
     }
     const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -182,10 +196,38 @@ export default function StatsPage() {
 
       <h2 className="-mb-2 text-base font-semibold">Jawaban pengunjung</h2>
       <div className="grid gap-4 md:grid-cols-3">
-        <Answer label="Jawaban doa" items={[["YA", yes, "#1D4ED8"], ["BELUM", notyet, "#6B7488"], ["TANYA WA", askWa, "#15803D"]]} share={pct(yes, answered)} note={`${pct(yes, answered)}% memilih ya`} />
+        <Answer label="Tombol utama" items={[["YA", yes, "#1D4ED8"], ["BELUM", notyet, "#6B7488"], ["NGOBROL", talk, "#9A3412"], ["TANYA WA", askWa, "#15803D"]]} share={pct(yes, answered)} note={`${pct(yes, answered)}% memilih ya`} />
         <Answer label="Bersedia dihubungi" items={[["YA", willingYes, "#1D4ED8"], ["TIDAK", willingNo, "#6B7488"]]} share={pct(willingYes, willingYes + willingNo)} note={`${pct(willingYes, willingYes + willingNo)}% bersedia`} />
         <Answer label="Form nama + WhatsApp" items={[["TERKIRIM", submitted, "#1D4ED8"], ["TIDAK DIISI", Math.max(0, willingYes - submitted), "#6B7488"]]} share={pct(submitted, willingYes)} note={`${pct(submitted, willingYes)}% mengirim form`} />
       </div>
+
+      <Card title="Alur per tombol" aside="berapa orang sampai di setiap layar">
+        <div className="grid gap-6 md:grid-cols-3">
+          {(["ya", "belum", "ngobrol"] as PathKey[]).map((k) => {
+            const screens = paths[k];
+            const start = n(`step_${k}_1`);
+            return (
+              <div key={k} className="flex flex-col gap-2">
+                <p className="text-xs font-bold tracking-wide text-slate-600">{PATH_LABEL[k]}</p>
+                {screens.length === 0 && <p className="text-sm text-slate-500">Belum diatur.</p>}
+                {screens.map((sc, i) => {
+                  const v = n(`step_${k}_${i + 1}`);
+                  const first = sc.items.find((it) => it.teks)?.teks ?? "";
+                  return (
+                    <div key={i} className="flex flex-col gap-1">
+                      <div className="flex justify-between gap-2 text-sm">
+                        <span className="truncate">{i + 1}. {sc.judul || first || "Layar"}</span>
+                        <span className="flex-none font-mono text-xs text-slate-600">{fmt(v)} · {pct(v, start)}%</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-blue-700" style={{ width: `${pct(v, start)}%` }} /></div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Klik “YA” per hari" aside={peak.yes ? `puncak ${peak.day} · ${peak.yes} klik` : undefined}>
@@ -289,12 +331,14 @@ export default function StatsPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
-              <tr><th className="px-5 py-3">Waktu</th><th className="px-3 py-3">Nama</th><th className="px-3 py-3">WhatsApp</th>
+              <tr><th className="px-5 py-3">Waktu</th><th className="px-3 py-3">Nama</th>
+                {extraCols.map((c) => <th key={c} className="px-3 py-3">{c}</th>)}
+                <th className="px-3 py-3">WhatsApp</th>
                 <th className="px-3 py-3">Jawaban</th><th className="px-3 py-3">Agama</th><th className="px-3 py-3">Sumber</th>
                 <th className="px-3 py-3">Follow up</th><th className="px-5 py-3"><span className="sr-only">Aksi</span></th></tr>
             </thead>
             <tbody>
-              {leadsInRange.length === 0 && <tr><td colSpan={8} className="px-5 py-6 text-slate-500">Belum ada leads pada periode ini.</td></tr>}
+              {leadsInRange.length === 0 && <tr><td colSpan={8 + extraCols.length} className="px-5 py-6 text-slate-500">Belum ada leads pada periode ini.</td></tr>}
               {leadsInRange.map((l) => {
                 const st = STATUS.find((s) => s.value === l.status) ?? STATUS[0];
                 return (
@@ -302,9 +346,10 @@ export default function StatsPage() {
                     <td className="px-5 py-3 font-mono text-xs text-slate-600">
                       {l.createdAt?.toDate().toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}
                     </td>
-                    <td className="px-3 py-3 font-semibold">{l.nama}</td>
+                    <td className="px-3 py-3 font-semibold">{l.nama ?? "–"}</td>
+                    {extraCols.map((c) => <td key={c} className="px-3 py-3">{l.extra?.[c] ?? "–"}</td>)}
                     <td className="px-3 py-3 font-mono text-xs">{l.wa}</td>
-                    <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-xs font-bold ${l.answer === "YA" ? "bg-blue-50 text-blue-900" : "bg-orange-100 text-orange-900"}`}>{l.answer}</span></td>
+                    <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-xs font-bold ${l.answer === "YA" ? "bg-blue-50 text-blue-900" : l.answer === "NGOBROL" ? "bg-amber-50 text-amber-900" : "bg-orange-100 text-orange-900"}`}>{l.answer}</span></td>
                     <td className="px-3 py-3">{l.agama ?? "–"}</td>
                     <td className="px-3 py-3 text-slate-700">{l.utm?.source ?? "direct"}</td>
                     <td className="px-3 py-3">
@@ -314,8 +359,10 @@ export default function StatsPage() {
                       </select>
                     </td>
                     <td className="px-5 py-2 text-right">
-                      <a href={`https://wa.me/${l.wa}`} target="_blank" rel="noreferrer"
-                        className="inline-flex h-9 items-center rounded-lg bg-green-50 px-3 text-xs font-semibold text-green-900">Chat WA</a>
+                      {l.wa && (
+                        <a href={`https://wa.me/${l.wa}`} target="_blank" rel="noreferrer"
+                          className="inline-flex h-9 items-center rounded-lg bg-green-50 px-3 text-xs font-semibold text-green-900">Chat WA</a>
+                      )}
                     </td>
                   </tr>
                 );

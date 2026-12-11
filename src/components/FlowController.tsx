@@ -1,70 +1,81 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { sessionId, track, visitContext } from "@/lib/track";
 import { shareTarget, shareUrl, type ShareChannel } from "@/lib/share";
 import { youtubeEmbed } from "@/lib/youtube";
 import { isValidVisitorWa, normalizeWa, waLink } from "@/lib/wa";
-import type { FlowTexts } from "@/lib/flow";
+import { PATH_EVENT, type PathKey, type Paths, type Screen, type StepItem } from "@/lib/paths";
 
-type Step = "agama" | "followup" | "kontak" | "kesaksian" | "selesai" | "belum";
-type Answer = "YA" | "BELUM";
+type Answers = {
+  nama: string;
+  wa: string;
+  agama: string | null;
+  extra: Record<string, string>; // usia, kota, isian lain, pilihan ganda, persetujuan
+  cerita: string;
+  media: File | null;
+};
+const EMPTY: Answers = { nama: "", wa: "", agama: null, extra: {}, cerita: "", media: null };
+const INPUT_KINDS = new Set(["nama", "wa", "usia", "kota", "isian", "pilihan", "agama", "persetujuan"]);
+
+/** Nama kolom penyimpanan untuk item isian (dipakai sebagai judul kolom di tabel leads). */
+const fieldKey = (it: StepItem) =>
+  it.jenis === "usia" ? "Usia" : it.jenis === "kota" ? "Kota" : it.jenis === "persetujuan" ? "Persetujuan" : (it.teks || "Isian").slice(0, 40);
 
 /**
- * Menjalankan alur salvation di halaman publik.
- * Tombol dengan data-cbn-action="ya" | "belum" | "wa" ditangani di sini (event delegation).
+ * Menjalankan alur setelah tombol utama (YA / BELUM / MAU NGOBROL DULU) di halaman publik.
+ * Tombol di halaman memakai data-cbn-action; klik ditangani di sini.
  */
-export default function FlowController({ pageId, texts, waNumber, pageBg }: {
-  pageId: string; texts: FlowTexts; waNumber: string; pageBg: string;
+export default function FlowController({ pageId, paths, waNumber, pageBg }: {
+  pageId: string; paths: Paths; waNumber: string; pageBg: string;
 }) {
-  const [step, setStep] = useState<Step | null>(null);
-  const [answer, setAnswer] = useState<Answer>("YA");
-  const [agama, setAgama] = useState<string | null>(null);
-  const [nama, setNama] = useState("");
-  const [wa, setWa] = useState("");
+  const [path, setPath] = useState<PathKey | null>(null);
+  const [lastPath, setLastPath] = useState<PathKey | null>(null);
+  const [idx, setIdx] = useState(0);
+  const [ans, setAns] = useState<Answers>(EMPTY);
   const [err, setErr] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const [cerita, setCerita] = useState("");
-  const [media, setMedia] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const religions = texts.religions.split(",").map((r) => r.trim()).filter(Boolean);
-  const hasWa = normalizeWa(waNumber).length >= 10;
-  const askWaUrl = waLink(waNumber, texts.waMessage);
 
-  // Klik tombol di halaman.
+  const screens: Screen[] = path ? paths[path] : [];
+  const screen = screens[idx];
+
+  const open = (p: PathKey) => {
+    track(pageId, PATH_EVENT[p]);
+    if (!paths[p]?.length) return;
+    if (p !== lastPath) setAns(EMPTY); // jalur lain = mulai dari kosong
+    setLastPath(p);
+    setPath(p);
+    setIdx(0);
+    setErr(null);
+  };
+  const close = () => setPath(null);
+
+  // Klik tombol utama di halaman.
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       const el = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-cbn-action]");
       if (!el) return;
       const action = el.dataset.cbnAction;
-      if (action === "ya") {
+      if (action === "ya" || action === "belum" || action === "ngobrol") {
         e.preventDefault();
-        track(pageId, "answer_yes");
-        setAnswer("YA");
-        setStep("agama");
-      } else if (action === "belum") {
-        e.preventDefault();
-        track(pageId, "answer_notyet");
-        setAnswer("BELUM");
-        setStep("belum");
+        open(action);
       } else if (action === "wa") {
         track(pageId, "ask_wa");
-        // Tombol WA tanpa nomor sendiri memakai nomor tim dari Pengaturan halaman.
         if (el.getAttribute("href") === "#") {
           e.preventDefault();
-          if (normalizeWa(waNumber).length >= 10) {
-            window.open(waLink(waNumber, el.dataset.cbnWaMsg || texts.waMessage), "_blank", "noopener");
-          }
+          if (normalizeWa(waNumber).length >= 10) window.open(waLink(waNumber, el.dataset.cbnWaMsg || ""), "_blank", "noopener");
         }
       }
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
-  }, [pageId, waNumber, texts.waMessage]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageId, waNumber, paths]);
 
-  // "Sampai ke doa" = tombol jawaban pertama terlihat di layar.
+  // "Sampai ke doa" = tombol utama pertama terlihat di layar.
   useEffect(() => {
-    const target = document.querySelector('[data-cbn-action="ya"], [data-cbn-action="belum"]');
+    const target = document.querySelector('[data-cbn-action="ya"], [data-cbn-action="belum"], [data-cbn-action="ngobrol"]');
     if (!target || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver((entries) => {
       if (entries.some((en) => en.isIntersecting)) {
@@ -76,246 +87,295 @@ export default function FlowController({ pageId, texts, waNumber, pageBg }: {
     return () => io.disconnect();
   }, [pageId]);
 
+  // Catat setiap layar yang dilihat (untuk dashboard per jalur).
+  useEffect(() => {
+    if (path && screen) track(pageId, "step", `${path}_${idx + 1}`);
+  }, [pageId, path, idx, screen]);
+
   // Kunci scroll halaman di belakang saat alur terbuka.
   useEffect(() => {
-    if (!step) return;
+    if (!path) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = prev; };
-  }, [step]);
+  }, [path]);
 
-  const chooseWilling = (yes: boolean) => {
-    track(pageId, yes ? "willing_yes" : "willing_no");
-    setStep(yes ? "kontak" : "kesaksian");
+  const setExtra = (k: string, v: string) => setAns((a) => ({ ...a, extra: { ...a.extra, [k]: v } }));
+
+  /** Cek isian wajib di layar ini. */
+  const validate = (s: Screen): string | null => {
+    for (const it of s.items) {
+      const req = it.wajib !== "tidak";
+      if (it.jenis === "nama" && ans.nama.trim().length < 2) return "Mohon isi nama.";
+      if (it.jenis === "wa" && !isValidVisitorWa(ans.wa)) return "Nomor WhatsApp belum benar. Contoh: 0812 3456 7890";
+      if (it.jenis === "agama" && req && !ans.agama) return "Silakan pilih salah satu.";
+      if (["usia", "kota", "isian", "pilihan"].includes(it.jenis) && req && !(ans.extra[fieldKey(it)] ?? "").trim()) {
+        return it.jenis === "pilihan" ? "Silakan pilih salah satu." : `Mohon isi ${fieldKey(it)}.`;
+      }
+      if (it.jenis === "persetujuan" && req && ans.extra.Persetujuan !== "Setuju") return "Mohon centang persetujuan terlebih dahulu.";
+      if (it.jenis === "kesaksian" && req && ans.cerita.trim().length < 3 && !ans.media) return "Tuliskan ceritamu terlebih dahulu.";
+    }
+    return null;
   };
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setErr(null);
-    if (nama.trim().length < 2) return setErr("Mohon isi nama Anda.");
-    if (!isValidVisitorWa(wa)) return setErr("Nomor WhatsApp belum benar. Contoh: 0812 3456 7890");
-    setSending(true);
-    try {
+  /** Simpan data yang terkumpul (lead) dan kesaksian di layar ini. */
+  const persist = async (s: Screen) => {
+    if (s.items.some((it) => it.jenis === "agama") && ans.agama) track(pageId, "religion", ans.agama);
+    const hasInput = s.items.some((it) => INPUT_KINDS.has(it.jenis));
+    if (hasInput && (ans.nama.trim() || isValidVisitorWa(ans.wa))) {
       const res = await fetch("/api/lead", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ pageId, nama: nama.trim(), wa, answer, agama, ...visitContext() }),
+        body: JSON.stringify({
+          pageId, nama: ans.nama.trim(), wa: ans.wa, answer: path === "ya" ? "YA" : path === "belum" ? "BELUM" : "NGOBROL",
+          agama: ans.agama, extra: Object.fromEntries(Object.entries(ans.extra).filter(([, v]) => v.trim())), ...visitContext(),
+        }),
       });
-      if (!res.ok) throw new Error();
-      setStep(answer === "YA" ? "kesaksian" : "selesai");
-    } catch {
-      setErr("Gagal mengirim. Periksa koneksi lalu coba lagi.");
-    } finally {
-      setSending(false);
+      if (!res.ok) throw new Error("lead");
     }
-  };
-
-  const sendTestimony = async (e: FormEvent) => {
-    e.preventDefault();
-    setErr(null);
-    if (cerita.trim().length < 3 && !media) return setErr("Tuliskan ceritamu terlebih dahulu.");
-    if (media && media.size > 50 * 1024 * 1024) return setErr("File maksimal 50 MB.");
-    setSending(true);
-    try {
+    if (s.items.some((it) => it.jenis === "kesaksian") && (ans.cerita.trim().length >= 3 || ans.media)) {
       let mediaPath: string | null = null;
-      if (media) {
-        // Firebase hanya dimuat saat ada file yang diunggah.
+      if (ans.media) {
         const [{ auth, storage }, { signInAnonymously }, { ref, uploadBytes }] = await Promise.all([
           import("@/lib/firebase-client"), import("firebase/auth"), import("firebase/storage"),
         ]);
         if (!auth.currentUser) await signInAnonymously(auth);
-        const ext = (media.name.split(".").pop() ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
-        mediaPath = `testimonies/${pageId}/${sessionId()}-${Date.now()}.${ext}`;
-        await uploadBytes(ref(storage, mediaPath), media, { contentType: media.type });
+        const ext = (ans.media.name.split(".").pop() ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+        mediaPath = `testimonies/${pageId}/${sessionId()}-${ans.media.lastModified}-${ans.media.size}.${ext}`;
+        await uploadBytes(ref(storage, mediaPath), ans.media, { contentType: ans.media.type });
       }
       const res = await fetch("/api/testimony", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ pageId, cerita: cerita.trim(), nama: nama.trim(), mediaPath, ...visitContext() }),
+        body: JSON.stringify({ pageId, cerita: ans.cerita.trim(), nama: ans.nama.trim(), mediaPath, ...visitContext() }),
       });
-      if (!res.ok) throw new Error();
-      setStep("selesai");
-    } catch {
-      setErr("Gagal mengirim. Periksa koneksi lalu coba lagi.");
-    } finally {
-      setSending(false);
+      if (!res.ok) throw new Error("testimony");
     }
   };
 
-  const share = async (channel: ShareChannel) => {
+  /** Pindah layar: next = nomor layar tujuan (1-based); 0 atau melewati akhir = tutup. */
+  const go = async (next: number) => {
+    if (!screen) return;
+    setErr(null);
+    const problem = validate(screen);
+    if (problem) return setErr(problem);
+    setBusy(true);
+    try {
+      await persist(screen);
+    } catch {
+      setBusy(false);
+      return setErr("Gagal mengirim. Periksa koneksi lalu coba lagi.");
+    }
+    setBusy(false);
+    if (next < 1 || next > screens.length) return close();
+    setIdx(next - 1);
+  };
+
+  const answerYesNo = (it: StepItem, yes: boolean) => {
+    track(pageId, yes ? "willing_yes" : "willing_no");
+    if (yes) return void go(idx + 2);
+    // TIDAK: tanpa validasi isian, langsung lompat.
+    setErr(null);
+    const n = Number(it.lompat) || 0;
+    if (n < 1 || n > screens.length) return close();
+    setIdx(n - 1);
+  };
+
+  const share = async (channel: ShareChannel, caption: string) => {
     track(pageId, "share", channel);
     if (channel === "salin") {
       try {
-        await navigator.clipboard.writeText(texts.shareCaption ? `${texts.shareCaption}\n${shareUrl("salin")}` : shareUrl("salin"));
+        await navigator.clipboard.writeText(caption ? `${caption}\n${shareUrl("salin")}` : shareUrl("salin"));
         setCopied(true);
         setTimeout(() => setCopied(false), 2500);
       } catch { /* clipboard ditolak */ }
       return;
     }
     if (channel === "lainnya") {
-      try {
-        await navigator.share({ title: document.title, text: texts.shareCaption, url: shareUrl("lainnya") });
-      } catch { /* dibatalkan */ }
+      try { await navigator.share({ title: document.title, text: caption, url: shareUrl("lainnya") }); } catch { /* batal */ }
       return;
     }
-    window.open(shareTarget(channel, texts.shareCaption), "_blank", "noopener");
+    window.open(shareTarget(channel, caption), "_blank", "noopener");
   };
 
-  if (!step) return null;
+  if (!path || !screen) return null;
 
-  const dots = step === "belum" ? 1 : step === "agama" ? 2 : step === "followup" ? 3 : 4;
-  const video = youtubeEmbed(texts.shareVideo);
+  const yesNo = screen.items.find((it) => it.jenis === "yatidak");
+  const isLast = idx === screens.length - 1;
+  const nextLabel = screen.tombolLanjut || (isLast ? "Tutup" : "Lanjut");
   const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+  const renderItem = (it: StepItem, i: number) => {
+    const key = `${idx}-${i}`;
+    const opsional = it.wajib === "tidak" ? <span style={{ fontWeight: 400, color: "#4B5567" }}> (opsional)</span> : null;
+    switch (it.jenis) {
+      case "teks":
+        if (!it.teks) return null;
+        if (it.gaya === "kotak") return <div key={key} style={S.box}>{it.teks}</div>;
+        if (it.gaya === "judul") return <h2 key={key} style={S.h}>{it.teks}</h2>;
+        return <p key={key} style={{ ...S.p, whiteSpace: "pre-line" }}>{it.teks}</p>;
+      case "gambar": {
+        const v = youtubeEmbed(it.url);
+        if (v) return <div key={key} style={S.video}><iframe src={v} title="Video" style={{ width: "100%", height: "100%", border: 0 }} allowFullScreen /></div>;
+        // eslint-disable-next-line @next/next/no-img-element
+        return it.url ? <img key={key} src={it.url} alt={it.teks} style={{ width: "100%", borderRadius: 12, display: "block" }} /> : null;
+      }
+      case "agama":
+      case "pilihan": {
+        const opts = (it.pilihan || (it.jenis === "agama" ? "Kristen, Katolik, Islam, Hindu, Buddha, Lainnya" : "")).split(",").map((o) => o.trim()).filter(Boolean);
+        const cur = it.jenis === "agama" ? ans.agama : ans.extra[fieldKey(it)];
+        const pick = (o: string) => (it.jenis === "agama" ? setAns((a) => ({ ...a, agama: o })) : setExtra(fieldKey(it), o));
+        return (
+          <div key={key} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {it.teks && <p style={S.q}>{it.teks}</p>}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+              {opts.map((o) => (
+                <button key={o} type="button" aria-pressed={cur === o} onClick={() => pick(o)} style={{ ...S.choice, ...(cur === o ? S.choiceOn : {}) }}>{o}</button>
+              ))}
+            </div>
+          </div>
+        );
+      }
+      case "nama":
+        return (
+          <label key={key} style={S.label}>{it.teks || "Nama"}
+            <input value={ans.nama} onChange={(e) => setAns((a) => ({ ...a, nama: e.target.value }))} autoComplete="name" maxLength={80} placeholder="Nama lengkap" style={S.input} />
+          </label>
+        );
+      case "wa":
+        return (
+          <label key={key} style={S.label}>{it.teks || "No. WhatsApp"}
+            <input value={ans.wa} onChange={(e) => setAns((a) => ({ ...a, wa: e.target.value }))} type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="08xx xxxx xxxx" style={S.input} />
+          </label>
+        );
+      case "usia":
+      case "kota":
+      case "isian": {
+        const k = fieldKey(it);
+        const v = ans.extra[k] ?? "";
+        const opts = it.pilihan.split(",").map((o) => o.trim()).filter(Boolean);
+        return (
+          <label key={key} style={S.label}><span>{it.jenis === "isian" ? it.teks || "Isian" : it.teks || k}{opsional}</span>
+            {opts.length ? (
+              <select value={v} onChange={(e) => setExtra(k, e.target.value)} style={S.input}>
+                <option value="">Pilih…</option>
+                {opts.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            ) : (
+              <input value={v} onChange={(e) => setExtra(k, e.target.value)} maxLength={it.jenis === "usia" ? 3 : 120}
+                type={it.jenis === "usia" ? "number" : "text"} inputMode={it.jenis === "usia" ? "numeric" : undefined}
+                autoComplete={it.jenis === "kota" ? "address-level2" : undefined} style={S.input} />
+            )}
+          </label>
+        );
+      }
+      case "persetujuan":
+        return (
+          <label key={key} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, lineHeight: 1.5 }}>
+            <input type="checkbox" checked={ans.extra.Persetujuan === "Setuju"} onChange={(e) => setExtra("Persetujuan", e.target.checked ? "Setuju" : "")}
+              style={{ width: 22, height: 22, marginTop: 1, accentColor: "var(--c-text)", flex: "none" }} />
+            <span>{it.teks || "Saya setuju data saya dipakai tim CBN untuk follow up."}</span>
+          </label>
+        );
+      case "kesaksian":
+        return (
+          <div key={key} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <label style={S.label}><span>{it.teks || "Ceritamu"}{opsional}</span>
+              <textarea value={ans.cerita} onChange={(e) => setAns((a) => ({ ...a, cerita: e.target.value }))} rows={6} maxLength={5000}
+                placeholder="Tuliskan apa yang kamu rasakan…" style={{ ...S.input, height: "auto", padding: "12px 14px", resize: "vertical" }} />
+            </label>
+            <label style={{ ...S.secondary, minHeight: 48, borderStyle: "dashed", fontSize: 14, cursor: "pointer" }}>
+              {ans.media ? `Terpilih: ${ans.media.name.slice(0, 28)}` : "Tambah foto / video (opsional)"}
+              <input type="file" accept="image/*,video/*" style={{ display: "none" }}
+                onChange={(e) => {
+                  const f = e.target.files?.[0] ?? null;
+                  if (f && f.size > 50 * 1024 * 1024) return setErr("File maksimal 50 MB.");
+                  setAns((a) => ({ ...a, media: f }));
+                }} />
+            </label>
+          </div>
+        );
+      case "yatidak":
+        return (
+          <div key={key} style={S.card}>
+            {it.teks && <p style={{ ...S.q, fontWeight: 700 }}>{it.teks}</p>}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
+              <button type="button" disabled={busy} style={{ ...S.primary, borderRadius: 10 }} onClick={() => answerYesNo(it, true)}>{it.tombol || "YA"}</button>
+              <button type="button" disabled={busy} style={{ ...S.secondary, borderRadius: 10 }} onClick={() => answerYesNo(it, false)}>{it.tombol2 || "TIDAK"}</button>
+            </div>
+          </div>
+        );
+      case "share": {
+        const v = youtubeEmbed(it.url);
+        return (
+          <div key={key} style={{ ...S.card, gap: 14 }}>
+            {it.teks && <h3 style={{ ...S.h, fontSize: 19 }}>{it.teks}</h3>}
+            {it.tombol && <p style={S.p}>{it.tombol}</p>}
+            {v ? (
+              <div style={S.video}><iframe src={v} title="Video" style={{ width: "100%", height: "100%", border: 0 }} allowFullScreen /></div>
+            ) : it.url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={it.url} alt="" style={{ width: "100%", borderRadius: 12, display: "block" }} />
+            ) : null}
+            {it.pesan && <p style={{ ...S.p, fontSize: 14, fontStyle: "italic" }}>{it.pesan}</p>}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+              <button type="button" style={{ ...S.shareBtn, background: "#17753F", color: "#fff", border: 0 }} onClick={() => share("whatsapp", it.pesan)}>WhatsApp</button>
+              <button type="button" style={{ ...S.shareBtn, background: "#1B4DB1", color: "#fff", border: 0 }} onClick={() => share("facebook", it.pesan)}>Facebook</button>
+              <button type="button" style={{ ...S.shareBtn, background: "#1D6FA5", color: "#fff", border: 0 }} onClick={() => share("telegram", it.pesan)}>Telegram</button>
+              <button type="button" style={{ ...S.shareBtn, background: "#14213D", color: "#fff", border: 0 }} onClick={() => share("x", it.pesan)}>X</button>
+              <button type="button" style={S.shareBtn} onClick={() => share("salin", it.pesan)}>{copied ? "Tersalin ✓" : "Salin link"}</button>
+              {canNativeShare ? (
+                <button type="button" style={S.shareBtn} onClick={() => share("lainnya", it.pesan)}>Lainnya…</button>
+              ) : it.url && !v ? (
+                <a href={it.url} target="_blank" rel="noreferrer" style={{ ...S.shareBtn, textDecoration: "none" }}>Simpan gambar</a>
+              ) : <span />}
+            </div>
+          </div>
+        );
+      }
+      case "tombolwa": {
+        const num = it.url || waNumber;
+        if (normalizeWa(num).length < 10) return null;
+        return (
+          <a key={key} href={waLink(num, it.pesan)} target="_blank" rel="noreferrer" style={{ ...S.base, background: "#17753F", color: "#fff" }}
+            onClick={() => track(pageId, "ask_wa")}>{it.tombol || "Chat via WhatsApp"}</a>
+        );
+      }
+      case "pdf":
+        return it.url ? (
+          <a key={key} href={it.url} target="_blank" rel="noreferrer" download style={{ ...S.base, background: "var(--c-dark)", color: "#fff" }}
+            onClick={() => track(pageId, "download")}>{it.tombol || "Download PDF"}</a>
+        ) : null;
+      case "link":
+        return it.url ? (
+          <a key={key} href={it.url} target="_blank" rel="noreferrer" style={{ ...S.base, border: "2px solid var(--c-text)", color: "var(--c-text)", background: "#fff" }}
+            onClick={() => track(pageId, "link")}>{it.tombol || "Buka link"}</a>
+        ) : null;
+    }
+  };
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Langkah selanjutnya" style={S.backdrop}>
       <div style={{ ...S.panel, background: pageBg }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", gap: 6 }} aria-hidden="true">
-            {[1, 2, 3, 4].map((i) => (
-              <span key={i} style={{ width: 22, height: 6, borderRadius: 999, background: i <= dots ? "var(--c-text)" : "rgba(20,33,61,0.15)" }} />
+            {screens.length > 1 && screens.map((_, i) => (
+              <span key={i} style={{ width: 22, height: 6, borderRadius: 999, background: i <= idx ? "var(--c-text)" : "rgba(20,33,61,0.15)" }} />
             ))}
           </div>
-          <button type="button" aria-label="Tutup" onClick={() => setStep(null)} style={S.close}>×</button>
+          <button type="button" aria-label="Tutup" onClick={close} style={S.close}>×</button>
         </div>
 
-        {step === "agama" && (
-          <>
-            <div style={S.congrats}>{texts.congrats}</div>
-            <p style={S.q}>{texts.religionQuestion}</p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
-              {religions.map((r) => (
-                <button key={r} type="button" onClick={() => setAgama(r)} aria-pressed={agama === r}
-                  style={{ ...S.choice, ...(agama === r ? S.choiceOn : {}) }}>
-                  {r}
-                </button>
-              ))}
-            </div>
-            <button type="button" disabled={!agama} style={{ ...S.primary, opacity: agama ? 1 : 0.45 }}
-              onClick={() => { if (agama) { track(pageId, "religion", agama); setStep("followup"); } }}>
-              Lanjut
-            </button>
-          </>
-        )}
+        {screen.judul && <h2 style={S.h}>{screen.judul}</h2>}
+        {screen.items.map(renderItem)}
 
-        {step === "followup" && (
-          <div style={S.card}>
-            <p style={{ ...S.q, fontWeight: 700 }}>{texts.followupQuestion}</p>
-            {texts.followupNote && <p style={S.p}>{texts.followupNote}</p>}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
-              <button type="button" style={{ ...S.primary, borderRadius: 10, letterSpacing: "0.04em" }} onClick={() => chooseWilling(true)}>
-                {texts.followupYes}
-              </button>
-              <button type="button" style={{ ...S.secondary, borderRadius: 10, letterSpacing: "0.04em" }} onClick={() => chooseWilling(false)}>
-                {texts.followupNo}
-              </button>
-            </div>
-          </div>
-        )}
+        {err && <p role="alert" style={{ margin: 0, color: "#B42318", fontSize: 14 }}>{err}</p>}
 
-        {step === "belum" && (
-          <>
-            <h2 style={S.h}>{texts.notyetTitle}</h2>
-            <p style={S.p}>{texts.notyetText}</p>
-            <p style={S.q}>Bolehkah tim kami menghubungi Anda untuk ngobrol dan mendoakan Anda?</p>
-            <button type="button" style={S.primary} onClick={() => { track(pageId, "willing_yes"); setStep("kontak"); }}>
-              Ya, boleh hubungi saya
-            </button>
-            {hasWa && (
-              <a href={askWaUrl} target="_blank" rel="noreferrer" style={S.wa} onClick={() => track(pageId, "ask_wa")}>
-                Mau tanya dulu via WhatsApp
-              </a>
-            )}
-            <button type="button" style={S.link} onClick={() => setStep(null)}>Kembali ke halaman</button>
-          </>
-        )}
-
-        {step === "kontak" && (
-          <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <h2 style={S.h}>{texts.contactTitle}</h2>
-            <label style={S.label}>
-              Nama
-              <input value={nama} onChange={(e) => setNama(e.target.value)} autoComplete="name" maxLength={80}
-                placeholder="Nama lengkap" style={S.input} />
-            </label>
-            <label style={S.label}>
-              No. WhatsApp
-              <input value={wa} onChange={(e) => setWa(e.target.value)} type="tel" inputMode="tel" autoComplete="tel"
-                maxLength={20} placeholder="08xx xxxx xxxx" style={S.input} />
-            </label>
-            <p style={{ ...S.p, fontSize: 13 }}>{texts.privacyNote}</p>
-            {err && <p role="alert" style={{ margin: 0, color: "#B42318", fontSize: 14 }}>{err}</p>}
-            <button type="submit" disabled={sending} style={{ ...S.primary, opacity: sending ? 0.6 : 1 }}>
-              {sending ? "Mengirim…" : "Kirim"}
-            </button>
-          </form>
-        )}
-
-        {step === "kesaksian" && (
-          <form onSubmit={sendTestimony} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <h2 style={S.h}>{texts.testimonyQuestion}</h2>
-            {texts.testimonyNote && <p style={{ ...S.p, fontSize: 14 }}>{texts.testimonyNote}</p>}
-            <label style={S.label}>
-              Ceritamu
-              <textarea value={cerita} onChange={(e) => setCerita(e.target.value)} rows={7} maxLength={5000}
-                placeholder="Tuliskan apa yang kamu rasakan…" style={{ ...S.input, height: "auto", padding: "12px 14px", resize: "vertical" }} />
-            </label>
-            <label style={S.label}>
-              <span>Nama <span style={{ fontWeight: 400, color: "#4B5567" }}>(boleh dikosongkan)</span></span>
-              <input value={nama} onChange={(e) => setNama(e.target.value)} maxLength={80} placeholder="Nama atau inisial" style={S.input} />
-            </label>
-            <label style={{ ...S.secondary, minHeight: 48, borderStyle: "dashed", fontSize: 14, cursor: "pointer" }}>
-              {media ? `Terpilih: ${media.name.slice(0, 28)}` : "Tambah foto / video (opsional)"}
-              <input type="file" accept="image/*,video/*" style={{ display: "none" }}
-                onChange={(e) => setMedia(e.target.files?.[0] ?? null)} />
-            </label>
-            {err && <p role="alert" style={{ margin: 0, color: "#B42318", fontSize: 14 }}>{err}</p>}
-            <button type="submit" disabled={sending} style={{ ...S.primary, opacity: sending ? 0.6 : 1 }}>
-              {sending ? "Mengirim…" : "Kirim cerita"}
-            </button>
-            <button type="button" style={S.link} onClick={() => { setErr(null); setStep("selesai"); }}>Lewati</button>
-          </form>
-        )}
-
-        {step === "selesai" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, textAlign: "center", paddingTop: 8 }}>
-              <div aria-hidden="true" style={S.check}>✓</div>
-              <h2 style={S.h}>{texts.thanksTitle}</h2>
-              <p style={S.p}>{texts.thanksText}</p>
-            </div>
-            <div style={{ ...S.card, marginTop: 4, gap: 14 }}>
-              <h3 style={{ ...S.h, fontSize: 19 }}>{texts.shareTitle}</h3>
-              {texts.shareText && <p style={S.p}>{texts.shareText}</p>}
-              {video ? (
-                <div style={{ aspectRatio: "16 / 9", borderRadius: 12, overflow: "hidden" }}>
-                  <iframe src={video} title="Video" style={{ width: "100%", height: "100%", border: 0 }} allowFullScreen />
-                </div>
-              ) : texts.shareImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={texts.shareImage} alt="" style={{ width: "100%", borderRadius: 12, display: "block" }} />
-              ) : null}
-              {texts.shareCaption && <p style={{ ...S.p, fontSize: 14, fontStyle: "italic" }}>{texts.shareCaption}</p>}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-                <button type="button" style={{ ...S.shareBtn, background: "#17753F", color: "#fff", border: 0 }} onClick={() => share("whatsapp")}>WhatsApp</button>
-                <button type="button" style={{ ...S.shareBtn, background: "#1B4DB1", color: "#fff", border: 0 }} onClick={() => share("facebook")}>Facebook</button>
-                <button type="button" style={{ ...S.shareBtn, background: "#1D6FA5", color: "#fff", border: 0 }} onClick={() => share("telegram")}>Telegram</button>
-                <button type="button" style={{ ...S.shareBtn, background: "#14213D", color: "#fff", border: 0 }} onClick={() => share("x")}>X</button>
-                <button type="button" style={S.shareBtn} onClick={() => share("salin")}>{copied ? "Tersalin ✓" : "Salin link"}</button>
-                {canNativeShare ? (
-                  <button type="button" style={S.shareBtn} onClick={() => share("lainnya")}>Lainnya…</button>
-                ) : texts.shareImage ? (
-                  <a href={texts.shareImage} target="_blank" rel="noreferrer" style={{ ...S.shareBtn, textDecoration: "none" }}>Simpan gambar</a>
-                ) : <span />}
-              </div>
-              {texts.shareImage && (
-                <p style={{ ...S.p, fontSize: 13 }}>
-                  Untuk Story Instagram / TikTok: <a href={texts.shareImage} target="_blank" rel="noreferrer" style={{ color: "var(--c-text)" }}>buka gambar</a>, simpan, lalu unggah dari galeri.
-                </p>
-              )}
-            </div>
-            <button type="button" style={S.link} onClick={() => setStep(null)}>Kembali ke halaman</button>
-          </div>
+        {/* Layar dengan pertanyaan YA/TIDAK berpindah lewat jawaban itu; layar lain lewat tombol Lanjut. */}
+        {!yesNo && (
+          <button type="button" disabled={busy} onClick={() => void go(idx + 2)} style={{ ...S.primary, opacity: busy ? 0.6 : 1 }}>
+            {busy ? "Mengirim…" : nextLabel}
+          </button>
         )}
       </div>
     </div>
@@ -325,18 +385,21 @@ export default function FlowController({ pageId, texts, waNumber, pageBg }: {
 const base: CSSProperties = {
   minHeight: 50, borderRadius: 12, fontSize: 16, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
   display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none", width: "100%",
+  boxSizing: "border-box", textAlign: "center", padding: "8px 16px",
 };
 const S: Record<string, CSSProperties> = {
+  base,
   backdrop: { position: "fixed", inset: 0, zIndex: 50, display: "flex", justifyContent: "center", background: "rgba(20,33,61,0.35)" },
   panel: {
     width: "100%", maxWidth: 480, height: "100%", overflowY: "auto", boxSizing: "border-box", padding: "20px 22px 32px",
     display: "flex", flexDirection: "column", gap: 18, color: "#14213D",
   },
   close: { width: 44, height: 44, border: 0, background: "transparent", fontSize: 28, lineHeight: 1, cursor: "pointer", color: "#14213D" },
-  congrats: {
+  box: {
     padding: "22px 18px", borderRadius: 14, background: "var(--c-dark)", color: "#fff", textAlign: "center",
-    fontWeight: 700, fontSize: 19, lineHeight: 1.35,
+    fontWeight: 700, fontSize: 19, lineHeight: 1.35, whiteSpace: "pre-line",
   },
+  video: { aspectRatio: "16 / 9", borderRadius: 12, overflow: "hidden" },
   h: { margin: 0, fontSize: 22, lineHeight: 1.3, fontWeight: 700 },
   q: { margin: 0, fontSize: 17, fontWeight: 600, lineHeight: 1.4 },
   p: { margin: 0, fontSize: 15, lineHeight: 1.55, color: "#2B3548" },
@@ -344,8 +407,6 @@ const S: Record<string, CSSProperties> = {
   choiceOn: { border: "2px solid var(--c-text)", background: "var(--c-panel)", color: "var(--c-text)" },
   primary: { ...base, border: 0, background: "var(--c-primary)", color: "#fff" },
   secondary: { ...base, border: "1px solid #C9D0DB", background: "#fff", color: "#14213D" },
-  wa: { ...base, background: "#E7F6EC", color: "#14532D" },
-  link: { ...base, minHeight: 44, border: 0, background: "transparent", color: "var(--c-text)", fontSize: 15 },
   label: { display: "flex", flexDirection: "column", gap: 6, fontSize: 14, fontWeight: 600 },
   input: { height: 48, padding: "0 14px", border: "1px solid #C9D0DB", borderRadius: 10, fontSize: 16, fontFamily: "inherit", background: "#fff" },
   shareBtn: {
@@ -353,11 +414,7 @@ const S: Record<string, CSSProperties> = {
     border: "1px solid #C9D0DB", background: "#fff", color: "#14213D", display: "flex", alignItems: "center", justifyContent: "center",
   },
   card: {
-    display: "flex", flexDirection: "column", gap: 18, padding: 22, borderRadius: 14, marginTop: 24,
+    display: "flex", flexDirection: "column", gap: 18, padding: 22, borderRadius: 14,
     background: "rgba(255,255,255,0.85)", border: "1px solid rgba(20,33,61,0.12)",
-  },
-  check: {
-    width: 72, height: 72, borderRadius: 999, background: "#E7F6EC", color: "#15803D", fontSize: 36,
-    display: "flex", alignItems: "center", justifyContent: "center",
   },
 };
