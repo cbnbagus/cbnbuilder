@@ -48,6 +48,8 @@ export type StepItem = {
   /** Tombol custom: apa yang terjadi saat diklik. */
   aksi: "lanjut" | "layar" | "pesan" | "wa" | "link" | "tutup";
   bentuk: "penuh" | "garis" | "hijau";
+  /** Nama event pixel custom saat tombol diklik (opsional). */
+  pixel?: string;
 };
 
 export const BUTTON_ACTIONS: { value: StepItem["aksi"]; label: string }[] = [
@@ -64,7 +66,7 @@ export type Paths = Record<PathKey, Screen[]>;
 
 export const blankItem = (jenis: ItemKind, over: Partial<StepItem> = {}): StepItem => ({
   jenis, teks: "", pilihan: "", wajib: "ya", url: "", tombol: "", tombol2: "", lompat: 0, pesan: "", gaya: "biasa",
-  aksi: "lanjut", bentuk: "penuh", ...over,
+  aksi: "lanjut", bentuk: "penuh", pixel: "", ...over,
 });
 
 const KIND_SET = new Set(ITEM_KINDS.map((k) => k.value));

@@ -184,6 +184,7 @@ function ItemSettings({ pageId, it, set }: { pageId: string; it: StepItem; set: 
           {it.aksi === "pesan" && t("Pesan yang muncul", "pesan", true)}
           {it.aksi === "wa" && (<>{t("Nomor WA (kosong = nomor tim)", "url", false, "62812…")}{t("Pesan awal WA", "pesan", true)}</>)}
           {it.aksi === "link" && t("Alamat link", "url", false, "https://…")}
+          {t("Event pixel (opsional)", "pixel", false, "mis. KlikDidoakan")}
         </>
       );
     case "share":

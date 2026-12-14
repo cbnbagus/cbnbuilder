@@ -1,5 +1,7 @@
 "use client";
 
+import { pixelFromTrack } from "./pixel";
+
 /** Event yang dicatat. Daftar yang sama ada di /api/track. */
 export type TrackType =
   | "view" | "reach_prayer" | "answer_yes" | "answer_notyet" | "ask_wa"
@@ -48,6 +50,7 @@ export function visitContext() {
 export function track(pageId: string, type: TrackType, value?: string) {
   if (typeof window === "undefined") return;
   if (alreadySent(`${pageId}:${type}:${value ?? ""}`)) return;
+  pixelFromTrack(type);
   const body = JSON.stringify({ pageId, type, value, ...visitContext() });
   if (navigator.sendBeacon) {
     navigator.sendBeacon("/api/track", new Blob([body], { type: "application/json" }));

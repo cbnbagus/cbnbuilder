@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { THEMES, pageBackground } from "@/lib/themes";
 import { RICH_CSS, RICH_EXTENSIONS } from "./rich";
 import FlowController from "@/components/FlowController";
+import PixelLoader, { type PixelIds } from "@/components/PixelLoader";
 import { DEFAULT_FLOW, cleanFormFields, withFlowDefaults, type FlowTexts, type FormField } from "@/lib/flow";
 import { BUTTON_ACTIONS, ITEM_KINDS, blankItem, cleanPaths, legacyPaths, type Paths, type Screen, type StepItem } from "@/lib/paths";
 import { waLink } from "@/lib/wa";
@@ -33,6 +34,7 @@ type ButtonProps = {
   fullWidth: "ya" | "tidak";
   size: "s" | "m" | "l";
   align: Align;
+  pixelEvent?: string;
 };
 type RowProps = { content: Slot; columns: number; gap: number };
 type SpacerProps = { height: number };
@@ -55,6 +57,8 @@ export type RootProps = {
   bgFit?: "penuh" | "ulang" | "atas";
   bgVeil?: number; // lapisan putih transparan 0–80 (%) agar teks tetap terbaca
   bgColor?: string; // warna di bawah gambar (terlihat saat gambar belum termuat / di luar gambar)
+  /** ID pixel iklan halaman ini. */
+  pixel?: PixelIds;
   showLogo: "ya" | "tidak";
   /** Alur lama (sebelum ada `paths`), hanya dibaca untuk halaman lama. */
   flow?: Partial<FlowTexts>;
@@ -310,6 +314,15 @@ export const baseConfig: Config<Components, RootProps> = {
       gap: { type: "number", label: "Jarak antar blok (px)", min: 0, max: 64 },
       waNumber: { type: "text", label: "Nomor WhatsApp tim (62…)" },
       domains: { type: "text", label: "Domain campaign (pisahkan koma)" },
+      pixel: {
+        type: "object",
+        label: "Pixel iklan (kosongkan bila tidak dipakai)",
+        objectFields: {
+          meta: { type: "text", label: "Meta Pixel ID (Facebook/Instagram)" },
+          tiktok: { type: "text", label: "TikTok Pixel ID" },
+          google: { type: "text", label: "Google tag ID (GA4 G-… / Ads AW-…), pisahkan koma" },
+        },
+      },
       paths: {
         type: "object",
         label: "Alur setelah tombol (YA / BELUM / MAU NGOBROL DULU)",
@@ -321,7 +334,7 @@ export const baseConfig: Config<Components, RootProps> = {
       },
     },
     defaultProps: { title: "", theme: "biru", background: "putih", showLogo: "ya", bgImage: "", bgFit: "penuh", bgVeil: 0, bgColor: "", waNumber: "", domains: "", width: "hp", gap: 20, padding: 20, flow: DEFAULT_FLOW, formFields: [] },
-    render: ({ children, theme, background, bgImage, bgFit, bgVeil, bgColor, showLogo, width, gap, padding, waNumber, flow, formFields, paths, puck }: RootProps & {
+    render: ({ children, theme, background, bgImage, bgFit, bgVeil, bgColor, pixel, showLogo, width, gap, padding, waNumber, flow, formFields, paths, puck }: RootProps & {
       children: ReactNode; puck?: { isEditing?: boolean; metadata?: { pageId?: string } };
     }) => {
       const t = THEMES[theme] ?? THEMES.biru;
@@ -366,6 +379,9 @@ export const baseConfig: Config<Components, RootProps> = {
             )}
             {children}
           </div>
+          {!puck?.isEditing && puck?.metadata?.pageId && pixel && (pixel.meta || pixel.tiktok || pixel.google) && (
+            <PixelLoader ids={pixel} />
+          )}
           {!puck?.isEditing && puck?.metadata?.pageId && (
             <FlowController
               pageId={puck.metadata.pageId}
@@ -498,12 +514,13 @@ export const baseConfig: Config<Components, RootProps> = {
         },
         fullWidth: { type: "radio", label: "Lebar tombol", options: [{ label: "Pas tulisan", value: "tidak" }, { label: "Penuh", value: "ya" }] },
         align: alignField,
+        pixelEvent: { type: "text", label: "Event pixel custom (opsional, mis. KlikDaftar)" },
       },
       defaultProps: {
         label: "Ya, saya berdoa terima Yesus", action: "ya", href: "", newTab: "tidak", waNumber: "",
         waMessage: "Halo, saya ingin bertanya.", variant: "solid", fullWidth: "ya", size: "m", align: "center",
       },
-      render: ({ label, action, href, newTab, waNumber, waMessage, variant, fullWidth, size, align }) => {
+      render: ({ label, action, href, newTab, waNumber, waMessage, variant, fullWidth, size, align, pixelEvent }) => {
         const sz = BUTTON_SIZE[size] ?? BUTTON_SIZE.m;
         const act: ButtonAction = action ?? (href ? "link" : "ya"); // tombol lama (sebelum ada pilihan tujuan) = link
         let url = "#";
@@ -516,6 +533,7 @@ export const baseConfig: Config<Components, RootProps> = {
               href={url}
               data-cbn-action={act}
               data-cbn-wa-msg={act === "wa" ? waMessage : undefined}
+              data-cbn-pixel={pixelEvent?.trim() || undefined}
               {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
               style={{
                 display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: sz.h, padding: sz.pad,

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { sessionId, track, visitContext } from "@/lib/track";
+import { pixelCustom } from "@/lib/pixel";
 import { shareTarget, shareUrl, type ShareChannel } from "@/lib/share";
 import { youtubeEmbed } from "@/lib/youtube";
 import { isValidVisitorWa, normalizeWa, waLink } from "@/lib/wa";
@@ -188,6 +189,7 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
     // Dicatat per jalur, layar, dan urutan tombol custom di layar itu: mis. button_belum_2_1.
     const nth = screen.items.filter((x) => x.jenis === "tombol").indexOf(it) + 1;
     track(pageId, "button", `${path}_${idx + 1}_${nth}`);
+    pixelCustom(it.pixel);
     setErr(null);
     switch (it.aksi) {
       case "lanjut": return void go(idx + 2);
