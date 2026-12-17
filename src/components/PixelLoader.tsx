@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { pixelCustom } from "@/lib/pixel";
+import { pixelButton, pixelCustom } from "@/lib/pixel";
 
 export type PixelIds = { meta?: string; tiktok?: string; google?: string };
 
@@ -68,8 +68,11 @@ export default function PixelLoader({ ids }: { ids: PixelIds }) {
   // Tombol di halaman yang diberi "Event pixel" → kirim event custom saat diklik.
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      const el = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-cbn-pixel]");
+      const t = e.target as HTMLElement | null;
+      const el = t?.closest<HTMLElement>("[data-cbn-pixel]");
       if (el) pixelCustom(el.dataset.cbnPixel);
+      const btn = t?.closest<HTMLElement>("[data-cbn-btn]");
+      if (btn && !(btn as HTMLButtonElement).disabled) pixelButton(btn.dataset.cbnBtn);
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);

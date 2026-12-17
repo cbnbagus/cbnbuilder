@@ -43,6 +43,32 @@ export function pixelFromTrack(type: string) {
   if (m) send(...m);
 }
 
+/**
+ * Setiap klik tombol → event umum "KlikTombol" berisi tulisan tombolnya.
+ * Sekali per tulisan tombol per sesi. Pilihan jawaban (agama, pilihan ganda) sengaja tidak dikirim.
+ */
+export function pixelButton(label?: string) {
+  const text = (label ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!text) return;
+  try {
+    const key = "cbn_px_btn";
+    const sent = new Set<string>(JSON.parse(sessionStorage.getItem(key) ?? "[]"));
+    if (sent.has(text)) return;
+    sent.add(text);
+    sessionStorage.setItem(key, JSON.stringify([...sent]));
+  } catch {
+    /* tetap kirim */
+  }
+  const w = window as W;
+  try {
+    w.fbq?.("trackCustom", "KlikTombol", { tombol: text });
+    w.ttq?.track("KlikTombol", { content_name: text });
+    w.gtag?.("event", "klik_tombol", { button_text: text });
+  } catch {
+    /* abaikan */
+  }
+}
+
 /** Nama event custom dari tombol (mis. "KlikDidoakan"). */
 export function pixelCustom(name?: string) {
   const n = (name ?? "").trim().replace(/[^A-Za-z0-9_]/g, "").slice(0, 40);

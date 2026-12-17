@@ -336,8 +336,8 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
           <div key={key} style={S.card}>
             {it.teks && <p style={{ ...S.q, fontWeight: 700 }}>{it.teks}</p>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
-              <button type="button" disabled={busy} style={{ ...S.primary, borderRadius: 10 }} onClick={() => answerYesNo(it, true)}>{it.tombol || "YA"}</button>
-              <button type="button" disabled={busy} style={{ ...S.secondary, borderRadius: 10 }} onClick={() => answerYesNo(it, false)}>{it.tombol2 || "TIDAK"}</button>
+              <button type="button" disabled={busy} style={{ ...S.primary, borderRadius: 10 }} data-cbn-btn={it.tombol || "YA"} onClick={() => answerYesNo(it, true)}>{it.tombol || "YA"}</button>
+              <button type="button" disabled={busy} style={{ ...S.secondary, borderRadius: 10 }} data-cbn-btn={it.tombol2 || "TIDAK"} onClick={() => answerYesNo(it, false)}>{it.tombol2 || "TIDAK"}</button>
             </div>
           </div>
         );
@@ -373,13 +373,13 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
         const num = it.url || waNumber;
         if (normalizeWa(num).length < 10) return null;
         return (
-          <a key={key} href={waLink(num, it.pesan)} target="_blank" rel="noreferrer" style={{ ...S.base, background: "#17753F", color: "#fff" }}
+          <a key={key} data-cbn-btn={it.tombol || "Chat via WhatsApp"} href={waLink(num, it.pesan)} target="_blank" rel="noreferrer" style={{ ...S.base, background: "#17753F", color: "#fff" }}
             onClick={() => track(pageId, "ask_wa")}>{it.tombol || "Chat via WhatsApp"}</a>
         );
       }
       case "pdf":
         return it.url ? (
-          <a key={key} href={it.url} target="_blank" rel="noreferrer" download style={{ ...S.base, background: "var(--c-dark)", color: "#fff" }}
+          <a key={key} data-cbn-btn={it.tombol || "Download PDF"} href={it.url} target="_blank" rel="noreferrer" download style={{ ...S.base, background: "var(--c-dark)", color: "#fff" }}
             onClick={() => track(pageId, "download")}>{it.tombol || "Download PDF"}</a>
         ) : null;
       case "tombol": {
@@ -387,14 +387,14 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
           ? { border: "2px solid var(--c-text)", color: "var(--c-text)", background: "#fff" }
           : it.bentuk === "hijau" ? { border: 0, background: "#17753F", color: "#fff" } : { border: 0, background: "var(--c-primary)", color: "#fff" };
         return (
-          <button key={key} type="button" disabled={busy} onClick={() => customButton(it)} style={{ ...S.base, ...look }}>
+          <button key={key} type="button" disabled={busy} data-cbn-btn={it.tombol || "Tombol"} onClick={() => customButton(it)} style={{ ...S.base, ...look }}>
             {it.tombol || "Tombol"}
           </button>
         );
       }
       case "link":
         return it.url ? (
-          <a key={key} href={it.url} target="_blank" rel="noreferrer" style={{ ...S.base, border: "2px solid var(--c-text)", color: "var(--c-text)", background: "#fff" }}
+          <a key={key} data-cbn-btn={it.tombol || "Buka link"} href={it.url} target="_blank" rel="noreferrer" style={{ ...S.base, border: "2px solid var(--c-text)", color: "var(--c-text)", background: "#fff" }}
             onClick={() => track(pageId, "link")}>{it.tombol || "Buka link"}</a>
         ) : null;
     }
@@ -428,7 +428,7 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
 
         {/* Layar dengan YA/TIDAK berpindah lewat jawaban itu; layar lain lewat tombol utama (bisa disembunyikan). */}
         {showNext && !message && (
-          <button type="button" disabled={busy} onClick={() => void go(idx + 2)} style={{ ...S.primary, opacity: busy ? 0.6 : 1 }}>
+          <button type="button" disabled={busy} data-cbn-btn={nextLabel} onClick={() => void go(idx + 2)} style={{ ...S.primary, opacity: busy ? 0.6 : 1 }}>
             {busy ? "Mengirim…" : nextLabel}
           </button>
         )}

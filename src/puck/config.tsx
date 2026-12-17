@@ -534,6 +534,7 @@ export const baseConfig: Config<Components, RootProps> = {
               data-cbn-action={act}
               data-cbn-wa-msg={act === "wa" ? waMessage : undefined}
               data-cbn-pixel={pixelEvent?.trim() || undefined}
+              data-cbn-btn={label}
               {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
               style={{
                 display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: sz.h, padding: sz.pad,
