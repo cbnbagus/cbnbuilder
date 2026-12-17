@@ -39,6 +39,9 @@ export default function PixelLoader({ ids }: { ids: PixelIds }) {
       w.fbq = fbq;
       if (!w._fbq) w._fbq = fbq;
       addScript("https://connect.facebook.net/en_US/fbevents.js");
+      // Matikan "Automatic events" Meta: jangan biarkan Meta membaca sendiri tombol/form
+      // (bisa ikut mengambil pilihan agama atau nomor WA). Hanya event dari CBN Builder yang dikirim.
+      (w.fbq as (...a: unknown[]) => void)("set", "autoConfig", false, meta);
       (w.fbq as (...a: unknown[]) => void)("init", meta);
       (w.fbq as (...a: unknown[]) => void)("track", "PageView");
     }
