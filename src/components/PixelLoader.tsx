@@ -75,7 +75,8 @@ export default function PixelLoader({ ids }: { ids: PixelIds }) {
       const el = t?.closest<HTMLElement>("[data-cbn-pixel]");
       if (el) pixelCustom(el.dataset.cbnPixel);
       const btn = t?.closest<HTMLElement>("[data-cbn-btn]");
-      if (btn && !(btn as HTMLButtonElement).disabled) pixelButton(btn.dataset.cbnBtn);
+      // Tombol yang disabled tidak memicu klik; tombol "Kirim" baru di-disable setelah klik diproses.
+      if (btn) pixelButton(btn.dataset.cbnBtn);
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);

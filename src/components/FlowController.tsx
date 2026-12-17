@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { sessionId, track, visitContext } from "@/lib/track";
-import { pixelCustom } from "@/lib/pixel";
+import { pixelCustom, pixelLead } from "@/lib/pixel";
 import { shareTarget, shareUrl, type ShareChannel } from "@/lib/share";
 import { youtubeEmbed } from "@/lib/youtube";
 import { isValidVisitorWa, normalizeWa, waLink } from "@/lib/wa";
@@ -135,6 +135,7 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
         }),
       });
       if (!res.ok) throw new Error("lead");
+      pixelLead(pageId); // sama dengan hitungan "Isi form" di dashboard
     }
     if (s.items.some((it) => it.jenis === "kesaksian") && (ans.cerita.trim().length >= 3 || ans.media)) {
       let mediaPath: string | null = null;

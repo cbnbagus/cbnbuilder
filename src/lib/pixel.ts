@@ -69,6 +69,21 @@ export function pixelButton(label?: string) {
   }
 }
 
+/**
+ * Lead: form tersimpan di server (/api/lead) sehingga tidak lewat track().
+ * Dipanggil setelah form berhasil terkirim; sekali per halaman per sesi.
+ */
+export function pixelLead(pageId: string) {
+  try {
+    const key = `cbn_px_lead_${pageId}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+  } catch {
+    /* tetap kirim */
+  }
+  pixelFromTrack("submit_form");
+}
+
 /** Nama event custom dari tombol (mis. "KlikDidoakan"). */
 export function pixelCustom(name?: string) {
   const n = (name ?? "").trim().replace(/[^A-Za-z0-9_]/g, "").slice(0, 40);
