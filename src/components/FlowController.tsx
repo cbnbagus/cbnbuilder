@@ -3,6 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { sessionId, track, visitContext } from "@/lib/track";
 import { pixelCustom, pixelLead } from "@/lib/pixel";
+import { socialEmbed } from "@/lib/social";
 import { pickShareUrl, shareTarget, type ShareChannel } from "@/lib/share";
 import { youtubeEmbed } from "@/lib/youtube";
 import { isValidVisitorWa, normalizeWa, waLink } from "@/lib/wa";
@@ -345,6 +346,8 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
         );
       case "share": {
         const v = youtubeEmbed(it.url);
+        // Tanpa gambar/YouTube: tampilkan postingan FB/IG dari "Link yang dibagikan".
+        const social = !v && !it.url ? socialEmbed(it.bagikan) : null;
         return (
           <div key={key} style={{ ...S.card, gap: 14 }}>
             {it.teks && <h3 style={{ ...S.h, fontSize: 19 }}>{it.teks}</h3>}
@@ -354,6 +357,11 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
             ) : it.url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={it.url} alt="" style={{ width: "100%", borderRadius: 12, display: "block" }} />
+            ) : social ? (
+              <div style={{ borderRadius: 12, overflow: "hidden", background: "#F1F5F9", height: social.kind === "fb-video" ? undefined : 560, aspectRatio: social.kind === "fb-video" ? "4 / 5" : undefined }}>
+                <iframe src={social.src} title="Postingan" style={{ width: "100%", height: "100%", border: 0, display: "block" }}
+                  scrolling="no" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowFullScreen loading="lazy" />
+              </div>
             ) : null}
             {it.pesan && <p style={{ ...S.p, fontSize: 14, fontStyle: "italic" }}>{it.pesan}</p>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
