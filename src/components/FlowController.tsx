@@ -346,15 +346,15 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
         );
       case "share": {
         const v = youtubeEmbed(it.url);
-        // Tanpa gambar/YouTube: tampilkan postingan FB/IG dari "Link yang dibagikan".
-        const social = !v && !it.url ? socialEmbed(it.bagikan) : null;
+        // Link FB/IG (di kolom gambar atau "Link yang dibagikan") ditampilkan sebagai postingan, bukan gambar.
+        const social = v ? null : socialEmbed(it.url) ?? (it.url ? null : socialEmbed(it.bagikan));
         return (
           <div key={key} style={{ ...S.card, gap: 14 }}>
             {it.teks && <h3 style={{ ...S.h, fontSize: 19 }}>{it.teks}</h3>}
             {it.tombol && <p style={S.p}>{it.tombol}</p>}
             {v ? (
               <div style={S.video}><iframe src={v} title="Video" style={{ width: "100%", height: "100%", border: 0 }} allowFullScreen /></div>
-            ) : it.url ? (
+            ) : it.url && !social ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={it.url} alt="" style={{ width: "100%", borderRadius: 12, display: "block" }} />
             ) : social ? (
@@ -372,7 +372,7 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
               <button type="button" style={S.shareBtn} onClick={() => share("salin", it.pesan, it.bagikan)}>{copied ? "Tersalin ✓" : "Salin link"}</button>
               {canNativeShare ? (
                 <button type="button" style={S.shareBtn} onClick={() => share("lainnya", it.pesan, it.bagikan)}>Lainnya…</button>
-              ) : it.url && !v ? (
+              ) : it.url && !v && !social ? (
                 <a href={it.url} target="_blank" rel="noreferrer" style={{ ...S.shareBtn, textDecoration: "none" }}>Simpan gambar</a>
               ) : <span />}
             </div>
