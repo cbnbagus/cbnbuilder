@@ -14,8 +14,14 @@ export function shareUrl(channel: ShareChannel): string {
   return u.toString();
 }
 
-export function shareTarget(channel: ShareChannel, caption: string): string {
-  const url = shareUrl(channel);
+/** Link khusus (mis. postingan iklan FB/IG) bila diisi dan valid; selain itu link halaman ini. */
+export function pickShareUrl(channel: ShareChannel, custom?: string): string {
+  const c = (custom ?? "").trim();
+  return /^https?:\/\/\S+$/i.test(c) ? c : shareUrl(channel);
+}
+
+export function shareTarget(channel: ShareChannel, caption: string, custom?: string): string {
+  const url = pickShareUrl(channel, custom);
   const text = caption ? `${caption}\n${url}` : url;
   switch (channel) {
     case "whatsapp": return `https://wa.me/?text=${encodeURIComponent(text)}`;

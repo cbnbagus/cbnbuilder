@@ -50,6 +50,8 @@ export type StepItem = {
   bentuk: "penuh" | "garis" | "hijau";
   /** Nama event pixel custom saat tombol diklik (opsional). */
   pixel?: string;
+  /** Tombol share: link yang dibagikan (mis. link postingan iklan FB/IG). Kosong = link halaman ini. */
+  bagikan?: string;
 };
 
 export const BUTTON_ACTIONS: { value: StepItem["aksi"]; label: string }[] = [

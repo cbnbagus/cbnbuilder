@@ -194,6 +194,7 @@ function ItemSettings({ pageId, it, set }: { pageId: string; it: StepItem; set: 
           {t("Teks ajakan", "tombol", true)}
           {file("Gambar atau link video YouTube untuk dibagikan")}
           {t("Caption yang ikut terkirim", "pesan", true)}
+          {t("Link yang dibagikan (opsional): link postingan iklan FB/IG. Kosongkan = link halaman ini", "bagikan", false, "https://www.facebook.com/… atau https://www.instagram.com/p/…")}
         </>
       );
   }

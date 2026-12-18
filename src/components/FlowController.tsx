@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { sessionId, track, visitContext } from "@/lib/track";
 import { pixelCustom, pixelLead } from "@/lib/pixel";
-import { shareTarget, shareUrl, type ShareChannel } from "@/lib/share";
+import { pickShareUrl, shareTarget, type ShareChannel } from "@/lib/share";
 import { youtubeEmbed } from "@/lib/youtube";
 import { isValidVisitorWa, normalizeWa, waLink } from "@/lib/wa";
 import { PATH_EVENT, type PathKey, type Paths, type Screen, type StepItem } from "@/lib/paths";
@@ -211,21 +211,22 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
     }
   };
 
-  const share = async (channel: ShareChannel, caption: string) => {
+  const share = async (channel: ShareChannel, caption: string, custom?: string) => {
     track(pageId, "share", channel);
     if (channel === "salin") {
+      const link = pickShareUrl("salin", custom);
       try {
-        await navigator.clipboard.writeText(caption ? `${caption}\n${shareUrl("salin")}` : shareUrl("salin"));
+        await navigator.clipboard.writeText(caption ? `${caption}\n${link}` : link);
         setCopied(true);
         setTimeout(() => setCopied(false), 2500);
       } catch { /* clipboard ditolak */ }
       return;
     }
     if (channel === "lainnya") {
-      try { await navigator.share({ title: document.title, text: caption, url: shareUrl("lainnya") }); } catch { /* batal */ }
+      try { await navigator.share({ title: document.title, text: caption, url: pickShareUrl("lainnya", custom) }); } catch { /* batal */ }
       return;
     }
-    window.open(shareTarget(channel, caption), "_blank", "noopener");
+    window.open(shareTarget(channel, caption, custom), "_blank", "noopener");
   };
 
   if (!path || !screen) return null;
@@ -356,13 +357,13 @@ export default function FlowController({ pageId, paths, waNumber, pageBg }: {
             ) : null}
             {it.pesan && <p style={{ ...S.p, fontSize: 14, fontStyle: "italic" }}>{it.pesan}</p>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-              <button type="button" style={{ ...S.shareBtn, background: "#17753F", color: "#fff", border: 0 }} onClick={() => share("whatsapp", it.pesan)}>WhatsApp</button>
-              <button type="button" style={{ ...S.shareBtn, background: "#1B4DB1", color: "#fff", border: 0 }} onClick={() => share("facebook", it.pesan)}>Facebook</button>
-              <button type="button" style={{ ...S.shareBtn, background: "#1D6FA5", color: "#fff", border: 0 }} onClick={() => share("telegram", it.pesan)}>Telegram</button>
-              <button type="button" style={{ ...S.shareBtn, background: "#14213D", color: "#fff", border: 0 }} onClick={() => share("x", it.pesan)}>X</button>
-              <button type="button" style={S.shareBtn} onClick={() => share("salin", it.pesan)}>{copied ? "Tersalin ✓" : "Salin link"}</button>
+              <button type="button" style={{ ...S.shareBtn, background: "#17753F", color: "#fff", border: 0 }} onClick={() => share("whatsapp", it.pesan, it.bagikan)}>WhatsApp</button>
+              <button type="button" style={{ ...S.shareBtn, background: "#1B4DB1", color: "#fff", border: 0 }} onClick={() => share("facebook", it.pesan, it.bagikan)}>Facebook</button>
+              <button type="button" style={{ ...S.shareBtn, background: "#1D6FA5", color: "#fff", border: 0 }} onClick={() => share("telegram", it.pesan, it.bagikan)}>Telegram</button>
+              <button type="button" style={{ ...S.shareBtn, background: "#14213D", color: "#fff", border: 0 }} onClick={() => share("x", it.pesan, it.bagikan)}>X</button>
+              <button type="button" style={S.shareBtn} onClick={() => share("salin", it.pesan, it.bagikan)}>{copied ? "Tersalin ✓" : "Salin link"}</button>
               {canNativeShare ? (
-                <button type="button" style={S.shareBtn} onClick={() => share("lainnya", it.pesan)}>Lainnya…</button>
+                <button type="button" style={S.shareBtn} onClick={() => share("lainnya", it.pesan, it.bagikan)}>Lainnya…</button>
               ) : it.url && !v ? (
                 <a href={it.url} target="_blank" rel="noreferrer" style={{ ...S.shareBtn, textDecoration: "none" }}>Simpan gambar</a>
               ) : <span />}
